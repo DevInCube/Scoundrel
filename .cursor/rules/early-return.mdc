@@ -1,0 +1,8 @@
+---
+description: code style rules
+globs: 
+alwaysApply: true
+---
+- prefer early return from function over big if statements
+- prefer bool variables instead of having complex conditions in if
+- use braces even when if has one statement
