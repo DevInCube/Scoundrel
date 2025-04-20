@@ -16,7 +16,6 @@ import { Label } from './Label';
 import { SeedUtils } from './SeedUtils';
 import { CardBack } from './CardBack';
 import { Deck } from './Deck';
-import { Sticker, StickerType, PriceValue } from './Sticker';
 
 // Create seed display
 const seedDisplay = new Label({
@@ -297,7 +296,6 @@ function initializeCards() {
     }
     
     const card = new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, activeEffects, false) as unknown as CardMesh;
-    generateRandomStickers(card); // Add random stickers to initial draw cards
     initialCards.push(card);
   }
 
@@ -1172,7 +1170,6 @@ function createRandomCard(): CardMesh {
   }
   
   const card = new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, activeEffects) as unknown as CardMesh;
-  generateRandomStickers(card); // Add random stickers to randomly created cards
   return card;
 }
 
@@ -1396,7 +1393,6 @@ function movePlayingHandToDiscard() {
   // Update displays
   updateDeckCounts(drawDeck.getCount(), discardDeck.getCount(), zodiacDeck.getCount(), arcanaDeck.getCount());
   updateHandDisplay();
-  updateButtonStates();
 }
 
 // Function to initialize opponent's hand with random cards
@@ -1407,7 +1403,7 @@ function initializeOpponentHand() {
   
   // Add 5 random cards to defence area
   for (let i = 0; i < 5; i++) {
-    // Add random stickers with higher probability than normal cards
+    // Add random effects with higher probability than normal cards
     const isNegative = SeedUtils.seededRandom() < 0.4; // 40% chance
     const isFoiled = SeedUtils.seededRandom() < 0.3; // 30% chance
     const isCorrupted = SeedUtils.seededRandom() < 0.35; // 35% chance
@@ -1443,13 +1439,6 @@ function initializeOpponentHand() {
       activeEffects,
       false
     ) as unknown as CardMesh;
-    
-    generateRandomStickers(card); // Add random stickers to opponent's cards
-    
-    // Add DrawFaceDownRandom sticker to one random card
-    if (i === Math.floor(SeedUtils.seededRandom() * 5)) {
-      card.addSticker('drawFaceDownRandom', 0); // Add to top-left position
-    }
     
     opponentDefenceHandArea.addCard(card);
   }
@@ -1490,7 +1479,6 @@ function initializeOpponentHand() {
       false
     ) as unknown as CardMesh;
     
-    generateRandomStickers(card); // Add random stickers to opponent's hand cards
     opponentHandArea.addCard(card);
   }
   
@@ -1527,35 +1515,6 @@ function discardAllCards() {
 
   updateDeckCounts(drawDeck.getCount(), discardDeck.getCount(), zodiacDeck.getCount(), arcanaDeck.getCount());
   updateHandDisplay();
-}
-
-// Function to generate random stickers for a card
-function generateRandomStickers(card: CardMesh): void {
-  // Only allow stickers on minor arcana cards (regular playing cards)
-  if (card.suit === 'arcana' || card.suit === 'zodiac' || card.suit === 'pack') {
-    return;
-  }
-
-  const numStickers = Math.floor(SeedUtils.seededRandom() * 2); // 0 to 1 stickers
-  const existingPositions: number[] = [];
-
-  for (let i = 0; i < numStickers; i++) {
-    const type = Sticker.getRandomType();
-    const gridPosition = Sticker.getNextGridPosition(existingPositions);
-    existingPositions.push(gridPosition);
-
-    if (type === 'suit') {
-      const suits: Suit[] = ['hearts', 'diamonds', 'clubs', 'spades'];
-      const suit = suits[Math.floor(SeedUtils.seededRandom() * suits.length)];
-      card.addSticker(type, gridPosition, undefined, suit);
-    } else if (type === 'price') {
-      const priceValues: PriceValue[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-      const price = priceValues[Math.floor(SeedUtils.seededRandom() * priceValues.length)];
-      card.addSticker(type, gridPosition, undefined, undefined, price);
-    } else {
-      card.addSticker(type, gridPosition);
-    }
-  }
 }
 
 // Function to move selected cards to defence area

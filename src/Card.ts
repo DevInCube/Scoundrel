@@ -3,7 +3,6 @@ import { Suit, SUIT_COLORS, MAJOR_ARCANA_NAMES, ZODIAC_NAMES } from './CardConst
 import { CardBack } from './CardBack';
 import { vertexShader as packFoilVertexShader, fragmentShader as packFoilFragmentShader } from '../shaders/packFoil';
 import { vertexShader as uberVertexShader, fragmentShader as uberFragmentShader } from '../shaders/uberCardEffect';
-import { Sticker, StickerType, RankValue, PriceValue } from './Sticker';
 import { SeedUtils } from './SeedUtils';
 
 export class Card extends THREE.Mesh {
@@ -28,13 +27,9 @@ export class Card extends THREE.Mesh {
   private isHovered: boolean = false;
   private isDragging: boolean = false;
   private floatStartTime: number = 0;
-  private static readonly FLOAT_SPEED = 0.8; // Slower float speed
-  private static readonly FLOAT_AMPLITUDE = 5 * Math.PI / 180; // 5 degrees of oscillation
-  private static readonly BASE_HOVER_TILT = 5 * Math.PI / 180; // 5 degrees base tilt
-  public stickers: Sticker[] = [];
-  private static readonly MAX_STICKERS = 1;
-  private stickerTexture: THREE.Texture | null = null;
-  private stickerCanvas: HTMLCanvasElement | null = null;
+  private static readonly FLOAT_SPEED = 0.8;
+  private static readonly FLOAT_AMPLITUDE = 5 * Math.PI / 180;
+  private static readonly BASE_HOVER_TILT = 5 * Math.PI / 180;
 
   constructor(
     number: string,
@@ -52,13 +47,10 @@ export class Card extends THREE.Mesh {
     const geometry = new THREE.PlaneGeometry(width, height);
     const material = Card.getMaterial(number, false, false, suit, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, [], isDisabled);
     
-    // Call super first before accessing this
     super(geometry, material);
     
-    // Generate random ID between 0 and 1000
     this.cardId = Math.floor(SeedUtils.seededRandom() * 1000);
     
-    // Then initialize properties
     this.initialMaterial = material;
     this.isFaceDown = isFaceDown;
     this.isNegative = isNegative;
@@ -69,42 +61,24 @@ export class Card extends THREE.Mesh {
     this.number = number;
     this.suit = suit;
     
-    // Set effect order, defaulting to standard order if not specified
     this.effectOrder = effectOrder || this.getDefaultEffectOrder();
     
-    // Initialize uniforms - will be properly set in updateMaterial if needed
     this.uniforms = {
       baseTexture: { value: null },
       time: { value: 0.0 },
       cardId: { value: 0.0 }
     };
 
-    // Update material to ensure shader and stickers are properly initialized
-    this.updateMaterial();
+    this.updateAppearance();
   }
 
   private getDefaultEffectOrder(): ('negative' | 'foiled' | 'corrupted' | 'charged')[] {
-    const order: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
-    if (this.isNegative) order.push('negative');
-    if (this.isCorrupted) order.push('corrupted');
-    if (this.isFoiled) order.push('foiled');
-    if (this.isCharged) order.push('charged');
-    return order;
+    return ['negative', 'foiled', 'corrupted', 'charged'];
   }
 
-  public setEffectOrder(order: ('negative' | 'foiled' | 'corrupted' | 'charged')[]): void {
-    // Validate that the order only includes active effects
-    const validOrder = order.filter(effect => {
-      switch (effect) {
-        case 'negative': return this.isNegative;
-        case 'corrupted': return this.isCorrupted;
-        case 'foiled': return this.isFoiled;
-        case 'charged': return this.isCharged;
-        default: return false;
-      }
-    });
-    this.effectOrder = validOrder;
-    this.updateMaterial();
+  public setEffectOrder(effectOrder: ('negative' | 'foiled' | 'corrupted' | 'charged')[]) {
+    this.effectOrder = effectOrder;
+    this.updateAppearance();
   }
 
   public static isFaceCard(value: string): boolean {
@@ -121,18 +95,18 @@ export class Card extends THREE.Mesh {
     isFoiled: boolean,
     isCorrupted: boolean,
     isCharged: boolean,
-    stickers: Sticker[] = [],
+    _stickers: any[] = [],
     isDisabled: boolean = false
   ): THREE.Material {
     if (isFaceDown) {
       return CardBack.getMaterial('default', suit === 'arcana', suit === 'zodiac', suit === 'pack');
     }
 
-    const key = `${value}-${suit}-${isSelected}-${isDragging}-${isFaceDown}-${isNegative}-${isFoiled}-${isCorrupted}-${isCharged}-${isDisabled}-${stickers.map(s => `${s.type}${s.gridPosition}`).join('')}`;
+    const key = `${value}-${suit}-${isSelected}-${isDragging}-${isFaceDown}-${isNegative}-${isFoiled}-${isCorrupted}-${isCharged}-${isDisabled}`;
     let material = Card.materialCache.get(key);
     
     if (!material) {
-      material = Card.createMaterial(value, isSelected, isDragging, suit, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, stickers, isDisabled);
+      material = Card.createMaterial(value, isSelected, isDragging, suit, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, [], isDisabled);
       Card.materialCache.set(key, material);
     }
     
@@ -149,7 +123,7 @@ export class Card extends THREE.Mesh {
     isFoiled: boolean,
     isCorrupted: boolean,
     isCharged: boolean,
-    stickers: Sticker[] = [],
+    _stickers: any[] = [],
     isDisabled: boolean = false
   ): THREE.Material {
     const canvas = document.createElement('canvas');
@@ -404,26 +378,6 @@ export class Card extends THREE.Mesh {
       }
     }
 
-    // Create separate sticker texture if there are stickers and card is not face down
-    let stickerTexture = null;
-    if (!isFaceDown && stickers.length > 0) {
-      const stickerCanvas = document.createElement('canvas');
-      stickerCanvas.width = canvas.width;
-      stickerCanvas.height = canvas.height;
-      const stickerContext = stickerCanvas.getContext('2d')!;
-      stickerContext.clearRect(0, 0, stickerCanvas.width, stickerCanvas.height);
-      
-      // Draw stickers on separate canvas
-      for (const sticker of stickers) {
-        sticker.draw(stickerContext);
-      }
-      
-      stickerTexture = new THREE.CanvasTexture(stickerCanvas);
-      stickerTexture.needsUpdate = true;
-    }
-
-    // Don't draw stickers on the base texture anymore
-
     // Create base texture
     const texture = new THREE.CanvasTexture(canvas);
 
@@ -437,8 +391,6 @@ export class Card extends THREE.Mesh {
       const packFoilShader = new THREE.ShaderMaterial({
         uniforms: {
           baseTexture: { value: texture },
-          stickerTexture: { value: stickerTexture },
-          hasStickerTexture: { value: stickerTexture !== null },
           time: { value: Card.clock.getElapsedTime() },
           isNegative: { value: isNegative },
           cardId: { value: 0.0 }
@@ -486,8 +438,6 @@ export class Card extends THREE.Mesh {
       const uberShader = new THREE.ShaderMaterial({
         uniforms: {
           baseTexture: { value: texture },
-          stickerTexture: { value: stickerTexture },
-          hasStickerTexture: { value: stickerTexture !== null },
           time: { value: Card.clock.getElapsedTime() },
           isNegative: { value: isNegative },
           isCorrupted: { value: isCorrupted },
@@ -510,9 +460,7 @@ export class Card extends THREE.Mesh {
     // If no effects (and not pack), return basic material with both textures
     const basicMaterial = new THREE.ShaderMaterial({
       uniforms: {
-        baseTexture: { value: texture },
-        stickerTexture: { value: stickerTexture },
-        hasStickerTexture: { value: stickerTexture !== null }
+        baseTexture: { value: texture }
       },
       vertexShader: `
         varying vec2 vUv;
@@ -523,17 +471,10 @@ export class Card extends THREE.Mesh {
       `,
       fragmentShader: `
         uniform sampler2D baseTexture;
-        uniform sampler2D stickerTexture;
-        uniform bool hasStickerTexture;
         varying vec2 vUv;
         void main() {
           vec4 baseColor = texture2D(baseTexture, vUv);
-          if (hasStickerTexture) {
-            vec4 stickerColor = texture2D(stickerTexture, vUv);
-            gl_FragColor = vec4(mix(baseColor.rgb, stickerColor.rgb, stickerColor.a), max(baseColor.a, stickerColor.a));
-          } else {
-            gl_FragColor = baseColor;
-          }
+          gl_FragColor = baseColor;
         }
       `,
       transparent: true,
@@ -715,7 +656,25 @@ export class Card extends THREE.Mesh {
     }
   }
 
-  updateAppearance(isDragging: boolean = false, isHovered: boolean = false): void {
+  private updateEffectOrder(): void {
+    // Get all current active effects in the desired order
+    const activeEffects: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
+    
+    // Add effects in priority order
+    // Negative should be first as it's a base effect
+    if (this.isNegative) activeEffects.push('negative');
+    // Corrupted should be second as it's a major transformation
+    if (this.isCorrupted) activeEffects.push('corrupted');
+    // Charged should be third as it's an energy overlay
+    if (this.isCharged) activeEffects.push('charged');
+    // Foiled should be last as it's a visual overlay
+    if (this.isFoiled) activeEffects.push('foiled');
+    
+    // Update effect order
+    this.effectOrder = activeEffects;
+  }
+
+  public updateAppearance(isDragging: boolean = false, isHovered: boolean = false): void {
     // Always update material to ensure shader state is current
     const newMaterial = Card.getMaterial(
       this.number,
@@ -727,12 +686,12 @@ export class Card extends THREE.Mesh {
       this.isFoiled,
       this.isCorrupted,
       this.isCharged,
-      this.stickers,
+      [],
       this.isDisabled
     );
 
-    // Only update material if it's different or if we have stickers
-    if (this.material !== newMaterial || this.stickers.length > 0) {
+    // Only update material if it's different
+    if (this.material !== newMaterial) {
       this.material = newMaterial;
       if (this.material instanceof THREE.ShaderMaterial) {
         this.uniforms = (this.material as THREE.ShaderMaterial).uniforms;
@@ -765,12 +724,12 @@ export class Card extends THREE.Mesh {
     }
   }
 
-  flipCard(): void {
+  public flipCard(): void {
     this.isFaceDown = !this.isFaceDown;
     this.updateAppearance();
   }
 
-  setNegative(negative: boolean): void {
+  public setNegative(negative: boolean): void {
     if (this.isNegative !== negative) {
       this.isNegative = negative;
       this.updateEffectOrder();
@@ -778,7 +737,7 @@ export class Card extends THREE.Mesh {
     }
   }
 
-  setFoiled(foiled: boolean): void {
+  public setFoiled(foiled: boolean): void {
     if (this.isFoiled !== foiled) {
       this.isFoiled = foiled;
       this.updateEffectOrder();
@@ -786,7 +745,7 @@ export class Card extends THREE.Mesh {
     }
   }
 
-  setCorrupted(corrupted: boolean): void {
+  public setCorrupted(corrupted: boolean): void {
     if (this.isCorrupted !== corrupted) {
       this.isCorrupted = corrupted;
       this.updateEffectOrder();
@@ -794,7 +753,7 @@ export class Card extends THREE.Mesh {
     }
   }
 
-  setCharged(charged: boolean): void {
+  public setCharged(charged: boolean): void {
     if (this.isCharged !== charged) {
       this.isCharged = charged;
       this.updateEffectOrder();
@@ -802,22 +761,39 @@ export class Card extends THREE.Mesh {
     }
   }
 
-  private updateEffectOrder(): void {
-    // Get all current active effects in the desired order
-    const activeEffects: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
-    
-    // Add effects in priority order
-    // Negative should be first as it's a base effect
-    if (this.isNegative) activeEffects.push('negative');
-    // Corrupted should be second as it's a major transformation
-    if (this.isCorrupted) activeEffects.push('corrupted');
-    // Charged should be third as it's an energy overlay
-    if (this.isCharged) activeEffects.push('charged');
-    // Foiled should be last as it's a visual overlay
-    if (this.isFoiled) activeEffects.push('foiled');
-    
-    // Update effect order
-    this.effectOrder = activeEffects;
+  public setDisabled(disabled: boolean): void {
+    if (this.isDisabled !== disabled) {
+      this.isDisabled = disabled;
+      this.updateAppearance();
+    }
+  }
+
+  public setHovered(isHovered: boolean) {
+    if (this.isHovered !== isHovered) {
+      this.isHovered = isHovered;
+      this.updateAppearance(this.isDragging, isHovered);
+    }
+  }
+
+  public setDragging(isDragging: boolean) {
+    if (this.isDragging !== isDragging) {
+      this.isDragging = isDragging;
+      this.updateAppearance(isDragging, this.isHovered);
+    }
+  }
+
+  public setSelected(isSelected: boolean): void {
+    if (this.isSelected !== isSelected) {
+      this.isSelected = isSelected;
+      this.updateAppearance();
+    }
+  }
+
+  public setFaceDown(isFaceDown: boolean): void {
+    if (this.isFaceDown !== isFaceDown) {
+      this.isFaceDown = isFaceDown;
+      this.updateAppearance();
+    }
   }
 
   public getFaceUpMaterial(): THREE.Material {
@@ -832,40 +808,14 @@ export class Card extends THREE.Mesh {
       this.isFoiled,
       this.isCorrupted,
       this.isCharged,
-      this.stickers,  // Pass stickers to the material creation
+      [],
       this.isDisabled
     );
   }
 
-  private updateMaterial(): void {
-    const newMaterial = Card.getMaterial(
-      this.number,
-      this.isSelected,
-      false,
-      this.suit,
-      this.isFaceDown,
-      this.isNegative,
-      this.isFoiled,
-      this.isCorrupted,
-      this.isCharged,
-      this.stickers,
-      this.isDisabled
-    );
-
-    // Only update material if it's different or if we have stickers
-    if (this.material !== newMaterial || this.stickers.length > 0) {
-      this.material = newMaterial;
-      if (!this.isFaceDown && this.material instanceof THREE.ShaderMaterial) {
-        this.uniforms = (this.material as THREE.ShaderMaterial).uniforms;
-        this.material.needsUpdate = true;
-      }
-    }
-  }
-
-  public getCardInfo(): { type: string; effects: string; stickers?: string } {
+  public getCardInfo(): { type: string; effects: string } {
     let type = '';
     let effects = '';
-    let stickers = '';
 
     // Determine card type
     if (this.suit === 'arcana') {
@@ -886,44 +836,7 @@ export class Card extends THREE.Mesh {
     if (this.isCharged) effectsArray.push('Charged');
     effects = effectsArray.join(', ') || 'No effects';
 
-    // Build stickers string if there are any stickers
-    if (this.stickers.length > 0) {
-      const stickerDescriptions = this.stickers.map(sticker => {
-        if (sticker.type === 'suit' && sticker.suitType) {
-          return `${sticker.suitType} suit sticker`;
-        } else if (sticker.type === 'price' && sticker.priceValue !== undefined) {
-          return `$${sticker.priceValue} price sticker`;
-        } else if (sticker.type === 'removeHand') {
-          return 'remove hand sticker';
-        } else if (sticker.type === 'removeDiscard') {
-          return 'remove discard sticker';
-        } else if (sticker.type === 'removeHandSize') {
-          return 'remove hand size sticker';
-        } else if (sticker.type === 'removeCard') {
-          return 'remove card sticker';
-        } else if (sticker.type === 'flushHand') {
-          return 'flush hand sticker';
-        } else if (sticker.type === 'straightHand') {
-          return 'straight hand sticker';
-        } else if (sticker.type === 'fullHouseHand') {
-          return 'full house hand sticker';
-        } else if (sticker.type === 'pairHand') {
-          return 'pair hand sticker';
-        } else if (sticker.type === 'threeOfAKindHand') {
-          return 'three of a kind hand sticker';
-        } else if (sticker.type === 'fourOfAKindHand') {
-          return 'four of a kind hand sticker';
-        } else if (sticker.type === 'twoPairHand') {
-          return 'two pair hand sticker';
-        } else if (sticker.type === 'drawFaceDownRandom') {
-          return 'draw face down random sticker';
-        }
-        return 'unknown sticker';
-      });
-      stickers = stickerDescriptions.join(', ');
-    }
-
-    return { type, effects, stickers: stickers || undefined };
+    return { type, effects };
   }
 
   public update() {
@@ -988,40 +901,29 @@ export class Card extends THREE.Mesh {
       // Smoothly return to neutral position when not hovered or dragged
       this.rotation.z *= 0.8;
     }
-  }
 
-  public addSticker(type: StickerType, gridPosition: number, size?: number, suitType?: Suit, priceValue?: PriceValue): boolean {
-    // Only allow stickers on minor arcana cards (regular playing cards)
-    if (this.suit === 'arcana' || this.suit === 'zodiac' || this.suit === 'pack') {
-      return false;
+    // Update vertical floating animation for selected cards
+    if (this.isHovered || this.isSelected) {
+      const time = Card.clock.getElapsedTime();
+      if (this.floatStartTime === 0) {
+        this.floatStartTime = time;
+      }
+      const deltaTime = time - this.floatStartTime;
+      const floatOffset = Math.sin(deltaTime * Card.FLOAT_SPEED) * Card.FLOAT_AMPLITUDE;
+      const hoverTilt = Card.BASE_HOVER_TILT;
+      this.rotation.x = -hoverTilt + floatOffset;
+    } else {
+      this.floatStartTime = 0;
+      this.rotation.x = 0;
     }
-
-    if (this.stickers.length >= Card.MAX_STICKERS) {
-      return false;
-    }
-    this.stickers.push(new Sticker(type, gridPosition, size, suitType, priceValue));
-    this.updateMaterial();
-    return true;
   }
 
-  public removeSticker(index: number): boolean {
-    if (index >= 0 && index < this.stickers.length) {
-      this.stickers.splice(index, 1);
-      this.updateMaterial();
-      return true;
-    }
-    return false;
-  }
-
-  public clearStickers(): void {
-    this.stickers = [];
-    this.updateMaterial();
-  }
-
-  public setDisabled(disabled: boolean): void {
-    if (this.isDisabled !== disabled) {
-      this.isDisabled = disabled;
-      this.updateMaterial();
+  public dispose() {
+    this.geometry.dispose();
+    if (this.material instanceof THREE.Material) {
+      this.material.dispose();
+    } else if (Array.isArray(this.material)) {
+      this.material.forEach(m => m.dispose());
     }
   }
 } 
