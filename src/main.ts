@@ -150,8 +150,8 @@ interface DragState {
 }
 
 // Create card area instances
-const handCardArea = new CardArea(scene, 4, HAND_AREA_Y, HAND_AREA_WIDTH, HAND_AREA_X);
-const weaponCardArea = new CardArea(scene, Infinity, WEAPON_AREA_Y, WEAPON_AREA_WIDTH, WEAPON_AREA_X); // No limit on weapon cards
+const handCardArea = new CardArea(scene, 4, HAND_AREA_Y, HAND_AREA_WIDTH, HAND_AREA_X, 'left');
+const weaponCardArea = new CardArea(scene, 14, WEAPON_AREA_Y, WEAPON_AREA_WIDTH, WEAPON_AREA_X, 'left'); // Max 14 weapon cards, left-aligned
 
 // Create draw and discard decks
 const drawDeck = new Deck(scene, 'Draw', { x: -DECK_X_OFFSET, y: DECK_Y_POSITION }); // Further left

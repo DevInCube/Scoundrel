@@ -9,10 +9,14 @@ const SLOT_HEIGHT = CARD_HEIGHT + 0.4;
 const INDICATOR_SIZE = 0.2;
 const INDICATOR_OFFSET = -CARD_HEIGHT / 2 - INDICATOR_SIZE; // Below cards
 const SELECTED_ELEVATION_Y = CARD_HEIGHT * 0.2;
+const MIN_CARD_SPACING = 0.2; // Minimum space between cards
 
 // Card materials
 const occupiedMaterial = new THREE.MeshBasicMaterial({ color: 0xFF5252 });
 const emptyMaterial = new THREE.MeshBasicMaterial({ color: 0x4CAF50 });
+
+// Alignment options
+type CardAlignment = 'left' | 'center' | 'stretched';
 
 interface SlotMesh extends THREE.Mesh {
   index: number;
@@ -39,6 +43,7 @@ export class CardArea {
   private readonly MAX_SELECTED_CARDS = 5;
   private slotIndicators: THREE.Mesh[] = [];
   private callbacks: CardAreaCallbacks;
+  private alignment: CardAlignment;
 
   constructor(
     scene: THREE.Scene, 
@@ -46,6 +51,7 @@ export class CardArea {
     yPosition: number = 0, 
     areaWidth: number = 15, 
     xPosition: number = 0,
+    alignment: CardAlignment = 'center',
     callbacks: CardAreaCallbacks = {}
   ) {
     this.scene = scene;
@@ -53,6 +59,7 @@ export class CardArea {
     this.yPosition = yPosition;
     this.xPosition = xPosition;
     this.areaWidth = areaWidth;
+    this.alignment = alignment;
     this.callbacks = callbacks;
     this.createSlots(0); // Start with no slots
     this.backgroundPanel = this.createBackgroundPanel();
@@ -70,9 +77,48 @@ export class CardArea {
     
     this.slots = [];
     this.slotMeshes = [];
+
+    if (count === 0) return;
     
-    // Calculate dynamic spacing based on area width and number of slots
-    const dynamicSpacing = count > 1 ? (this.areaWidth - CARD_WIDTH) / (count - 1) : 0;
+    // Calculate spacing based on alignment and count
+    let spacing: number;
+    let startX: number;
+
+    if (this.alignment === 'stretched') {
+      // Calculate maximum available space
+      const availableWidth = this.areaWidth - CARD_WIDTH;
+      if (count > 1) {
+        // Distribute cards evenly within available space
+        spacing = Math.min(CARD_WIDTH + 0.4, availableWidth / (count - 1));
+      } else {
+        spacing = 0;
+      }
+      startX = this.xPosition - this.areaWidth / 2 + CARD_WIDTH / 2;
+    } else {
+      // For left or center alignment, calculate spacing based on maxCards
+      const maxSpacing = CARD_WIDTH + 0.4; // Desired spacing
+      const totalWidthForMaxCards = (this.maxCards - 1) * maxSpacing + CARD_WIDTH;
+      
+      if (totalWidthForMaxCards <= this.areaWidth) {
+        // We can use maximum spacing
+        spacing = maxSpacing;
+      } else {
+        // Calculate minimum spacing needed to fit maxCards
+        spacing = (this.areaWidth - CARD_WIDTH) / (this.maxCards - 1);
+        spacing = Math.max(spacing, MIN_CARD_SPACING); // Ensure minimum spacing
+      }
+
+      if (this.alignment === 'center') {
+        // For center alignment, we still center the current cards within the allocated space
+        const totalWidthForCurrentCards = (count - 1) * spacing + CARD_WIDTH;
+        const maxAreaWidth = (this.maxCards - 1) * spacing + CARD_WIDTH;
+        const leftOffset = (maxAreaWidth - totalWidthForCurrentCards) / 2;
+        startX = this.xPosition - maxAreaWidth / 2 + leftOffset + CARD_WIDTH / 2;
+      } else { // left alignment
+        startX = this.xPosition - this.areaWidth / 2 + CARD_WIDTH / 2;
+      }
+    }
+
     const slotGeometry = new THREE.PlaneGeometry(CARD_WIDTH + 0.1, SLOT_HEIGHT);
     const slotMaterial = new THREE.MeshBasicMaterial({ 
       color: 0x333333, 
@@ -82,12 +128,9 @@ export class CardArea {
     });
     const indicatorGeometry = new THREE.CircleGeometry(INDICATOR_SIZE / 2, 32);
 
-    // Calculate starting position to center slots
-    const startX = this.xPosition - (dynamicSpacing * (count - 1)) / 2;
-
     for (let i = 0; i < count; i++) {
       const position = new THREE.Vector3(
-        startX + i * dynamicSpacing,
+        startX + i * spacing,
         this.yPosition,
         -0.1
       );
@@ -112,14 +155,17 @@ export class CardArea {
   }
 
   private ensureEnoughSlots() {
-    if (this.slots.length !== this.cards.length) {
-      // Create exactly as many slots as there are cards
-      this.createSlots(this.cards.length);
+    const numSlots = Math.min(this.cards.length, this.maxCards);
+    if (this.slots.length !== numSlots) {
+      // Create exactly as many slots as needed
+      this.createSlots(numSlots);
       
       // Update positions of existing cards
       this.cards.forEach((card, index) => {
-        card.position.x = this.slots[index].x;
-        card.originalIndex = index;
+        if (index < numSlots) {
+          card.position.x = this.slots[index].x;
+          card.originalIndex = index;
+        }
       });
     }
   }
