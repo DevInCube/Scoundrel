@@ -10,5 +10,6 @@ export interface CardMesh extends Card {
   number: string;
   renderOrder: number;
   suit: Suit;
+  stickers?: Array<{ type: string }>;
   updateAppearance: (isDragging: boolean, isHovered: boolean) => void;
 } 

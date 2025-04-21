@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Suit, SUIT_COLORS, MAJOR_ARCANA_NAMES, ZODIAC_NAMES } from './CardConstants';
 import { CardBack } from './CardBack';
-import { vertexShader as packFoilVertexShader, fragmentShader as packFoilFragmentShader } from '../shaders/packFoil';
 import { vertexShader as uberVertexShader, fragmentShader as uberFragmentShader } from '../shaders/uberCardEffect';
 import { SeedUtils } from './SeedUtils';
 
@@ -20,6 +19,7 @@ export class Card extends THREE.Mesh {
   public isDisabled: boolean = false;
   public effectOrder: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
   public cardId: number;
+  public stickers: Array<{ type: string }> = [];
   private static materialCache = new Map<string, THREE.Material>();
   private initialMaterial: THREE.Material;
   private uniforms: { [key: string]: THREE.IUniform };
@@ -137,8 +137,6 @@ export class Card extends THREE.Mesh {
     // Set background color based on card type
     if (suit === 'zodiac') {
       context.fillStyle = '#000066'; // Darker blue for zodiac cards
-    } else if (suit === 'pack') {
-      context.fillStyle = '#4A148C'; // Deep purple for pack cards
     } else {
       context.fillStyle = suit === 'arcana' ? '#C0C0C0' : 'white';
     }
@@ -213,72 +211,7 @@ export class Card extends THREE.Mesh {
       context.restore();
     } else {
       // Draw center symbol - empty rectangle for face cards, suit symbol for others
-      if (suit === 'pack') {
-        // For Pack cards, only draw the pack symbol and text
-        // Draw hexagon symbol in corners
-        context.save();
-        context.translate(45, 35);
-        context.rotate(-Math.PI / 2);
-        context.fillStyle = SUIT_COLORS[suit];
-        Card.drawPackSymbol(context, 0, 0, size / 3);
-        context.fill();
-        context.restore();
-
-        // Bottom right corner
-        context.save();
-        context.translate(canvas.width - 45, canvas.height - 35);
-        context.rotate(Math.PI / 2);
-        context.fillStyle = SUIT_COLORS[suit];
-        Card.drawPackSymbol(context, 0, 0, size / 3);
-        context.fill();
-        context.restore();
-
-        // Draw standard suit symbols in center square pattern with transparency
-        const squareSize = size * 2; // Size of the invisible square
-        const symbolSize = size * 1.2; // Make symbols slightly larger for background
-        
-        // Calculate positions for the suit symbols
-        const positions = [
-          { x: centerX - squareSize/2, y: centerY - squareSize/3, suit: 'hearts' },   // Top left
-          { x: centerX + squareSize/2, y: centerY - squareSize/3, suit: 'diamonds' }, // Top right
-          { x: centerX - squareSize/2, y: centerY + squareSize/3, suit: 'clubs' },    // Bottom left
-          { x: centerX + squareSize/2, y: centerY + squareSize/3, suit: 'spades' }    // Bottom right
-        ];
-
-        // Draw each suit symbol with transparency
-        context.save();
-        context.globalAlpha = 0.2;  // Make symbols semi-transparent
-        positions.forEach(pos => {
-          context.fillStyle = SUIT_COLORS[pos.suit as Suit];
-          Card.drawSuitSymbol(context, pos.suit as Suit, pos.x, pos.y, symbolSize);
-          context.fill();
-        });
-        context.restore();
-
-        // Draw "CARD PACK" text in center
-        context.font = 'bold 40px Arial';
-        context.textAlign = 'center';
-        context.textBaseline = 'middle';
-        
-        // Draw text outline in black
-        context.strokeStyle = 'black';
-        context.lineWidth = 8;
-        context.strokeText('CARD', centerX, centerY - 30);
-        context.strokeText('PACK', centerX, centerY + 30);
-        
-        // Draw text in white
-        context.fillStyle = 'white';
-        context.fillText('CARD', centerX, centerY - 30);
-        context.fillText('PACK', centerX, centerY + 30);
-
-        // Draw large pack symbol in the background
-        context.save();
-        context.globalAlpha = 0.2;  // Make it semi-transparent
-        context.fillStyle = SUIT_COLORS[suit];
-        Card.drawPackSymbol(context, centerX, centerY, size * 3);
-        context.fill();
-        context.restore();
-      } else if (Card.isFaceCard(value)) {
+      if (Card.isFaceCard(value)) {
         // Draw empty rectangle for face cards
         const padding = 50;
         const rectWidth = canvas.width - (padding * 2);
@@ -333,7 +266,7 @@ export class Card extends THREE.Mesh {
 
       // Draw small symbols and numbers in corners
       context.fillStyle = SUIT_COLORS[suit];
-      if (suit !== 'arcana' && suit !== 'pack') {
+      if (suit !== 'arcana') {
         Card.drawSmallSymbol(context, 25, 65, size / 4, suit);
         context.fill();
 
@@ -386,26 +319,7 @@ export class Card extends THREE.Mesh {
       Card.clock.start();
     }
 
-    // Handle Pack Foil Separately (still highest priority)
-    if (suit === 'pack') {
-      const packFoilShader = new THREE.ShaderMaterial({
-        uniforms: {
-          baseTexture: { value: texture },
-          time: { value: Card.clock.getElapsedTime() },
-          isNegative: { value: isNegative },
-          cardId: { value: 0.0 }
-        },
-        vertexShader: packFoilVertexShader,
-        fragmentShader: packFoilFragmentShader,
-        transparent: true,
-        side: THREE.DoubleSide,
-        depthTest: false
-      });
-      packFoilShader.needsUpdate = true;
-      return packFoilShader;
-    }
-
-    // Check if any other effect is active
+    // Check if any effect is active
     const needsUberShader = isNegative || isCorrupted || isFoiled || isCharged;
 
     if (needsUberShader) {
@@ -457,7 +371,7 @@ export class Card extends THREE.Mesh {
       return uberShader;
     }
 
-    // If no effects (and not pack), return basic material with both textures
+    // If no effects, return basic material with texture
     const basicMaterial = new THREE.ShaderMaterial({
       uniforms: {
         baseTexture: { value: texture }
@@ -504,9 +418,6 @@ export class Card extends THREE.Mesh {
         break;
       case 'zodiac':
         Card.drawZodiacStar(context, centerX, centerY, size);
-        break;
-      case 'pack':
-        Card.drawPackSymbol(context, centerX, centerY, size);
         break;
     }
   }
@@ -626,34 +537,6 @@ export class Card extends THREE.Mesh {
       }
     }
     context.closePath();
-  }
-
-  private static drawPackSymbol(context: CanvasRenderingContext2D, centerX: number, centerY: number, size: number): void {
-    const radius = size / 2;
-    
-    // Draw hexagon
-    context.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const angle = (i * Math.PI) / 3;
-      const x = centerX + radius * Math.cos(angle);
-      const y = centerY + radius * Math.sin(angle);
-      if (i === 0) {
-        context.moveTo(x, y);
-      } else {
-        context.lineTo(x, y);
-      }
-    }
-    context.closePath();
-    
-    // Add inner details
-    const innerRadius = radius * 0.6;
-    context.moveTo(centerX + innerRadius, centerY);
-    for (let i = 1; i <= 6; i++) {
-      const angle = (i * Math.PI) / 3;
-      const x = centerX + innerRadius * Math.cos(angle);
-      const y = centerY + innerRadius * Math.sin(angle);
-      context.lineTo(x, y);
-    }
   }
 
   private updateEffectOrder(): void {
@@ -813,17 +696,16 @@ export class Card extends THREE.Mesh {
     );
   }
 
-  public getCardInfo(): { type: string; effects: string } {
+  public getCardInfo(): { type: string; effects: string; stickers?: string } {
     let type = '';
     let effects = '';
+    let stickers = '';
 
     // Determine card type
     if (this.suit === 'arcana') {
         type = `Major Arcana ${this.number}`;
     } else if (this.suit === 'zodiac') {
         type = `Zodiac ${this.number}`;
-    } else if (this.suit === 'pack') {
-        type = `Pack ${this.number}`;
     } else {
         type = `${this.number} of ${this.suit.charAt(0).toUpperCase() + this.suit.slice(1)}`;
     }
@@ -836,24 +718,28 @@ export class Card extends THREE.Mesh {
     if (this.isCharged) effectsArray.push('Charged');
     effects = effectsArray.join(', ') || 'No effects';
 
-    return { type, effects };
+    // Build stickers string if present
+    if (this.stickers && this.stickers.length > 0) {
+      stickers = this.stickers.map(s => s.type).join(', ');
+    }
+
+    return { type, effects, stickers };
   }
 
   public update() {
-    // Update shader uniforms if card has ANY shader effect (Pack or Uber)
+    // Update shader uniforms if card has ANY shader effect
     if (!this.isFaceDown && this.material instanceof THREE.ShaderMaterial) {
-      // Check if it's the pack shader or the uber shader (or any future shader)
-      const isPackShader = (this.material as THREE.ShaderMaterial).fragmentShader === packFoilFragmentShader;
+      // Check if it's the uber shader
       const isUberShader = (this.material as THREE.ShaderMaterial).fragmentShader === uberFragmentShader;
 
-      if (isPackShader || isUberShader) {
+      if (isUberShader) {
           // Make sure THREE.js knows this material needs to be updated
           (this.material as THREE.ShaderMaterial).needsUpdate = true;
           
           // Ensure we have the correct uniform references
           this.uniforms = (this.material as THREE.ShaderMaterial).uniforms;
           
-          // Update the time uniform (present in both pack and uber shaders)
+          // Update the time uniform
           if (this.uniforms && this.uniforms.time) {
             this.uniforms.time.value = Card.clock.getElapsedTime();
           }
@@ -863,30 +749,24 @@ export class Card extends THREE.Mesh {
             this.uniforms.cardId.value = this.cardId;
           }
           
-          // If it's the uber shader, we also need to update the boolean flags and effect order
-          if (isUberShader) {
-            if (this.uniforms.isNegative) this.uniforms.isNegative.value = this.isNegative;
-            if (this.uniforms.isCorrupted) this.uniforms.isCorrupted.value = this.isCorrupted;
-            if (this.uniforms.isFoiled) this.uniforms.isFoiled.value = this.isFoiled;
-            if (this.uniforms.isCharged) this.uniforms.isCharged.value = this.isCharged;
+          // Update boolean flags and effect order
+          if (this.uniforms.isNegative) this.uniforms.isNegative.value = this.isNegative;
+          if (this.uniforms.isCorrupted) this.uniforms.isCorrupted.value = this.isCorrupted;
+          if (this.uniforms.isFoiled) this.uniforms.isFoiled.value = this.isFoiled;
+          if (this.uniforms.isCharged) this.uniforms.isCharged.value = this.isCharged;
 
-            // Update effect order
-            if (this.uniforms.effectOrder) {
-              const effectOrder = new Int32Array(4).fill(0);
-              this.effectOrder.forEach((effect: ('negative' | 'foiled' | 'corrupted' | 'charged'), index: number) => {
-                switch (effect) {
-                  case 'negative': effectOrder[index] = 1; break;
-                  case 'corrupted': effectOrder[index] = 2; break;
-                  case 'foiled': effectOrder[index] = 3; break;
-                  case 'charged': effectOrder[index] = 4; break;
-                }
-              });
-              this.uniforms.effectOrder.value = effectOrder;
-            }
-          }
-          // Pack shader might also need its isNegative updated if that changes dynamically
-          if (isPackShader) {
-            if (this.uniforms.isNegative) this.uniforms.isNegative.value = this.isNegative;
+          // Update effect order
+          if (this.uniforms.effectOrder) {
+            const effectOrder = new Int32Array(4).fill(0);
+            this.effectOrder.forEach((effect: ('negative' | 'foiled' | 'corrupted' | 'charged'), index: number) => {
+              switch (effect) {
+                case 'negative': effectOrder[index] = 1; break;
+                case 'corrupted': effectOrder[index] = 2; break;
+                case 'foiled': effectOrder[index] = 3; break;
+                case 'charged': effectOrder[index] = 4; break;
+              }
+            });
+            this.uniforms.effectOrder.value = effectOrder;
           }
       }
     }
