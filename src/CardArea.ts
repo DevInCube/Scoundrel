@@ -506,7 +506,7 @@ export class CardArea {
     return newHoveredCard;
   }
 
-  handleCardClick(raycaster: THREE.Raycaster, shiftKey: boolean): boolean {
+  handleCardClick(raycaster: THREE.Raycaster, isShiftKey: boolean): boolean {
     const intersects = raycaster.intersectObjects(this.cards)
       .map(intersect => ({
         card: intersect.object as CardMesh,
@@ -514,20 +514,18 @@ export class CardArea {
       }))
       .sort((a, b) => b.card.renderOrder - a.card.renderOrder);
 
-    if (intersects.length > 0) {
-      const clickedCard = intersects[0].card;
-      
-      if (shiftKey) { // Shift + Click to select/deselect
-        const selectedCount = this.cards.filter(card => card.isSelected).length;
-        if (!clickedCard.isSelected && selectedCount >= this.MAX_SELECTED_CARDS) {
-          return true; // Don't allow selecting more than MAX_SELECTED_CARDS
-        }
-        clickedCard.isSelected = !clickedCard.isSelected;
-        clickedCard.updateAppearance(false, false);
-      }
-      return true;
+    // If no card was clicked, deselect all cards
+    if (intersects.length === 0) {
+      this.deselectAllCards();
+      updateActionAreaVisibility(null);
+      return false;
     }
-    return false;
+
+    const clickedCard = intersects[0].card;
+    
+    // Don't select the card if we're about to start dragging
+    // The drag operation will be handled by the mousemove event
+    return true;
   }
 
   clearHoverState(): void {

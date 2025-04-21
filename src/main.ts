@@ -6,7 +6,6 @@ import {
   CARD_VALUES, 
   SUIT_COLORS 
 } from './CardConstants';
-import { PokerHand } from './PokerHand';
 import { CardArea } from './CardArea';
 import { CardMesh } from './types';
 import { Label } from './Label';
@@ -489,32 +488,9 @@ const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 const mouseWorld = new THREE.Vector3();
 
-// Create hand display element
-const handDisplay = new Label({
-  position: { top: '35%', left: '50%' },
-  style: {
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    color: 'white',
-    padding: '8px 16px',
-    borderRadius: '4px',
-    fontFamily: 'monospace',
-    fontSize: '14px',
-    transform: 'translateX(-50%)'
-  }
-});
-
 // Function to update hand display
 function updateHandDisplay() {
-  // Check player's hand
-  const selectedCards = handCardArea.getCards().filter(card => card.isSelected);
-  const handResult = PokerHand.detect(selectedCards);
-  
-  if (handResult !== undefined) {
-    handDisplay.setText(PokerHand.getDisplayName(handResult.type));
-    handDisplay.show();
-  } else {
-    handDisplay.hide();
-  }
+  // No longer needed - removed poker hand detection
 }
 
 // Function to shuffle cards
@@ -712,6 +688,11 @@ window.addEventListener('mousemove', (event) => {
       // Start dragging
       dragState.isDragging = true;
       dragState.card = clickedCard;
+      
+      // Deselect all cards in hand area when starting to drag
+      handCardArea.deselectAllCards();
+      updateActionAreaVisibility(null);
+      
       // Determine source area
       if (handCardArea.getCards().includes(clickedCard)) {
         dragState.sourceArea = handCardArea;
@@ -855,10 +836,6 @@ window.addEventListener('mousedown', (event) => {
     if (intersects.length > 0) {
       clickedCard = intersects[0].card;
       initialClickPosition.set(event.clientX, event.clientY);
-      if (handCardArea.handleCardClick(raycaster, event.shiftKey)) {
-        updateHandDisplay();
-        updateButtonStates();
-      }
       return;
     }
 
@@ -927,6 +904,26 @@ window.addEventListener('mouseup', (event) => {
     equipWeaponArea.handleDragEnd();
     fightWithWeaponArea.handleDragEnd();
     fightBarehandedArea.handleDragEnd();
+  } else if (clickedCard) {
+    // If we have a clicked card but weren't dragging, handle selection
+    const isShiftKey = event.shiftKey;
+    
+    // If the clicked card is already selected, just deselect it
+    if (clickedCard.isSelected) {
+      clickedCard.isSelected = false;
+      clickedCard.updateAppearance(false, false);
+      updateActionAreaVisibility(null);
+    } else {
+      // Deselect all other cards if shift key is not pressed
+      if (!isShiftKey) {
+        handCardArea.deselectAllCards();
+      }
+      
+      // Select the clicked card
+      clickedCard.isSelected = true;
+      clickedCard.updateAppearance(false, false);
+      updateActionAreaVisibility(clickedCard);
+    }
   }
   
   clickedCard = null;
@@ -1242,6 +1239,37 @@ function updatePlayerHealth(change: number) {
             }
         });
     }
+}
+
+// Function to update action area visibility based on a card
+export function updateActionAreaVisibility(selectedCard: CardMesh | null) {
+  // Hide all action areas by default
+  fightWithWeaponArea.setVisible(false);
+  equipWeaponArea.setVisible(false);
+  usePotionArea.setVisible(false);
+
+  if (!selectedCard) return;
+
+  // Show relevant action areas based on card type and location
+  if (selectedCard.suit === 'diamonds') {
+    const isInWeaponArea = weaponCardArea.getCards().includes(selectedCard);
+    const isInHandArea = handCardArea.getCards().includes(selectedCard);
+
+    if (isInWeaponArea) {
+      // Weapon is equipped, show discard option
+      usePotionArea.setVisible(true);
+    } else if (isInHandArea) {
+      // Weapon is in hand, show equip option
+      equipWeaponArea.setVisible(true);
+    }
+  }
+
+  // Show fight option if there's an equipped weapon
+  const hasEquippedWeapon = weaponCardArea.getCards().some(card => card.suit === 'diamonds');
+  const isInHandArea = handCardArea.getCards().includes(selectedCard);
+  if (hasEquippedWeapon && isInHandArea) {
+    fightWithWeaponArea.setVisible(true);
+  }
 }
 
 animate(); 
