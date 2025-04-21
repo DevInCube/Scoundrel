@@ -18,6 +18,29 @@ export class CardActionArea {
         return this.isVisible;
     }
 
+    // Add public methods for checking conditions and performing actions
+    public canPerformAction(card: CardMesh): boolean {
+        return this.cardCondition(card);
+    }
+
+    public performAction(card: CardMesh): void {
+        this.actionCallback(card);
+    }
+
+    public handleHover(position: THREE.Vector3): boolean {
+        if (!this.isVisible) return false;
+
+        // Check if the position is over this area
+        const isOver = this.isPositionOverArea(position);
+        this.setEnabled(isOver);
+        return isOver;
+    }
+
+    public isOverArea(position: THREE.Vector3): boolean {
+        if (!this.isVisible) return false;
+        return this.isPositionOverArea(position);
+    }
+
     constructor(
         scene: THREE.Scene,
         position: THREE.Vector3,

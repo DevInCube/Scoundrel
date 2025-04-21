@@ -28,7 +28,6 @@ export class CardArea {
   private yPosition: number;
   private xPosition: number;
   private areaWidth: number;
-  private countDisplay!: THREE.Mesh;
   private isVisible: boolean = false;
   private backgroundPanel: THREE.Mesh;
   private scene: THREE.Scene;
@@ -44,64 +43,10 @@ export class CardArea {
     this.xPosition = xPosition;
     this.areaWidth = areaWidth;
     this.createSlots(0); // Start with no slots
-    this.createCountDisplay();
     this.backgroundPanel = this.createBackgroundPanel();
     if (this.isVisible) {
       this.scene.add(this.backgroundPanel);
     }
-  }
-
-  private createCountDisplay() {
-    const displayGeometry = new THREE.PlaneGeometry(2.5, 0.6); // Smaller size
-    this.countDisplay = new THREE.Mesh(displayGeometry, this.createCountMaterial(0));
-    this.countDisplay.position.set(this.xPosition, this.yPosition - 2, 0.1); // Closer to cards
-    this.scene.add(this.countDisplay);
-  }
-
-  private createCountMaterial(count: number): THREE.Material {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256; // Reduced from 512
-    canvas.height = 64; // Reduced from 128
-    const context = canvas.getContext('2d')!;
-
-    // Clear canvas
-    context.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Draw background
-    context.fillStyle = 'rgba(0, 0, 0, 0.7)';
-    context.strokeStyle = '#ffffff';
-    context.lineWidth = 2; // Thinner border
-
-    // Draw rounded rectangle with smaller corner radius
-    const cornerRadius = 8; // Smaller corner radius
-    context.beginPath();
-    context.moveTo(cornerRadius, 0);
-    context.lineTo(canvas.width - cornerRadius, 0);
-    context.quadraticCurveTo(canvas.width, 0, canvas.width, cornerRadius);
-    context.lineTo(canvas.width, canvas.height - cornerRadius);
-    context.quadraticCurveTo(canvas.width, canvas.height, canvas.width - cornerRadius, canvas.height);
-    context.lineTo(cornerRadius, canvas.height);
-    context.quadraticCurveTo(0, canvas.height, 0, canvas.height - cornerRadius);
-    context.lineTo(0, cornerRadius);
-    context.quadraticCurveTo(0, 0, cornerRadius, 0);
-    context.closePath();
-    
-    context.fill();
-    context.stroke();
-
-    // Draw text with smaller font
-    context.fillStyle = 'white';
-    context.font = 'normal 28px Monospace'; // Smaller font
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillText(`${count}/${this.maxCards}`, canvas.width / 2, canvas.height / 2);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    return new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      depthTest: false
-    });
   }
 
   private createSlots(count: number) {
@@ -205,7 +150,6 @@ export class CardArea {
       c.position.z = 0;
     });
     
-    this.updateCountDisplay();
     this.updateCardReferences(); // Update references after adding card
   }
 
@@ -233,7 +177,6 @@ export class CardArea {
     }
 
     // Update displays
-    this.updateCountDisplay();
     this.updateSlotIndicators();
     this.updateCardReferences(); // Update references after removing card
 
@@ -250,10 +193,6 @@ export class CardArea {
 
   getSlots(): THREE.Vector3[] {
     return this.slots;
-  }
-
-  private updateCountDisplay() {
-    this.countDisplay.material = this.createCountMaterial(this.cards.length);
   }
 
   findNearestSlot(position: THREE.Vector3): number {
@@ -359,10 +298,6 @@ export class CardArea {
     }
   }
 
-  setCountDisplayVisible(visible: boolean) {
-    this.countDisplay.visible = visible;
-  }
-
   setVisible(visible: boolean) {
     this.isVisible = visible;
     
@@ -373,7 +308,6 @@ export class CardArea {
         this.scene.add(slotMesh);
         this.scene.add(slotMesh.indicator);
       });
-      this.countDisplay.visible = true;
       this.slotIndicators.forEach(indicator => {
         indicator.visible = this.dragState?.isDragging ?? false;
       });
@@ -384,7 +318,6 @@ export class CardArea {
         this.scene.remove(slotMesh);
         this.scene.remove(slotMesh.indicator);
       });
-      this.countDisplay.visible = false;
       this.slotIndicators.forEach(indicator => indicator.visible = false);
     }
   }
@@ -548,7 +481,6 @@ export class CardArea {
     this.createSlots(0);
     
     // Update displays
-    this.updateCountDisplay();
     this.updateSlotIndicators();
     
     // Reset state

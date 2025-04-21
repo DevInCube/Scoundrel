@@ -160,6 +160,9 @@ const discardDeck = new Deck(scene, 'Discard', { x: DECK_X_OFFSET, y: DECK_Y_POS
 // Add potion usage tracking
 let potionUsedInCurrentRoom = false;
 
+// Add flag for tracking skipped rooms
+let previousRoomWasSkipped = false;
+
 // Create action areas - First group (overlapping)
 const usePotionArea = new CardActionArea(
     scene,
@@ -410,6 +413,9 @@ function enterNewRoom() {
   updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
   updateHandDisplay();
   updateButtonStates();
+  
+  // Reset the skipped room flag when a room is completed normally
+  previousRoomWasSkipped = false;
 }
 
 // Function to check and handle single card in room
@@ -575,29 +581,12 @@ const skipRoomButton = new Button('SKIP ROOM', BUTTON_WIDTH, BUTTON_HEIGHT, '#4C
   discardAllCards();
   // Enter new room to fill empty slots
   enterNewRoom();
-});
+  // Mark that this room was skipped
+  previousRoomWasSkipped = true;
+  // Update button states to reflect the new previousRoomWasSkipped value
+  updateButtonStates();
+}, () => !previousRoomWasSkipped); // Only enable if previous room wasn't skipped
 skipRoomButton.setPosition(-BUTTON_SPACING, ACTION_BUTTON_Y_POSITION);
-
-const discardButton = new Button('DISCARD', BUTTON_WIDTH, BUTTON_HEIGHT, '#F44336', () => {
-  moveSelectedCardsToDiscard();
-}, () => handCardArea.getCards().some(card => card.isSelected));
-discardButton.setPosition(BUTTON_SPACING, ACTION_BUTTON_Y_POSITION);
-
-const drawOneButton = new Button('DRAW ONE', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#FF9800', () => {
-  const drawDeckCards = drawDeck.getCards();
-  if (drawDeckCards.length > 0 && handCardArea.getCards().length < 4) {
-    const drawnCard = drawDeckCards[drawDeckCards.length - 1];
-    drawDeck.removeCard(drawnCard);
-    drawCardToHand(drawnCard);
-    updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
-  }
-}, () => drawDeck.getCards().length > 0 && handCardArea.getCards().length < 4);
-drawOneButton.setPosition(-DECK_X_OFFSET, DECK_Y_POSITION - DECK_HEIGHT + BUTTON_HEIGHT - 0.8);
-
-const discardAllButton = new Button('DISCARD ALL', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#F44336', () => {
-  discardAllCards();
-});
-discardAllButton.setPosition(DECK_X_OFFSET, DECK_Y_POSITION - DECK_HEIGHT + BUTTON_HEIGHT);
 
 // Create randomize seed button
 const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#2196F3', () => {
@@ -657,7 +646,7 @@ resetButton.setPosition(-viewSize * aspectRatio + 2.5, viewSize - 1.2); // Posit
 scene.add(resetButton);
 
 // Create buttons array for tracking
-const buttons = [skipRoomButton, discardButton, drawOneButton, discardAllButton, randomizeButton, resetButton];
+const buttons = [skipRoomButton, randomizeButton, resetButton];
 buttons.forEach(button => scene.add(button));
 
 // Update button states
@@ -795,6 +784,20 @@ window.addEventListener('mousemove', (event) => {
     hoveredButton = newHoveredButton;
     updateButtonStates();
   }
+
+  // Check action area hover
+  if (usePotionArea.visible) {
+    usePotionArea.handleHover(mouseWorld);
+  }
+  if (equipWeaponArea.visible) {
+    equipWeaponArea.handleHover(mouseWorld);
+  }
+  if (fightWithWeaponArea.visible) {
+    fightWithWeaponArea.handleHover(mouseWorld);
+  }
+  if (fightBarehandedArea.visible) {
+    fightBarehandedArea.handleHover(mouseWorld);
+  }
 });
 
 // Update mousedown handler
@@ -802,6 +805,75 @@ window.addEventListener('mousedown', (event) => {
   if (event.button === 0) { // Left click
     updateMouseWorld(event);
     raycaster.setFromCamera(mouse, camera);
+    
+    // Get the currently selected card from hand area
+    const selectedCards = handCardArea.getSelectedCards();
+    if (selectedCards.length > 0) {
+      const selectedCard = selectedCards[selectedCards.length - 1];
+      
+      // Set dragState.sourceArea for action callbacks
+      dragState.sourceArea = handCardArea;
+      
+      // Check action area clicks
+      if (usePotionArea.visible && usePotionArea.isOverArea(mouseWorld) && usePotionArea.canPerformAction(selectedCard)) {
+        usePotionArea.performAction(selectedCard);
+        // Reset dragState after action
+        dragState.sourceArea = undefined;
+        // Recheck action areas for remaining selected cards
+        const remainingSelected = handCardArea.getSelectedCards();
+        if (remainingSelected.length > 0) {
+          checkActionAreas(remainingSelected[remainingSelected.length - 1]);
+        } else {
+          hideAllActionAreas();
+        }
+        return;
+      }
+      
+      if (equipWeaponArea.visible && equipWeaponArea.isOverArea(mouseWorld) && equipWeaponArea.canPerformAction(selectedCard)) {
+        equipWeaponArea.performAction(selectedCard);
+        // Reset dragState after action
+        dragState.sourceArea = undefined;
+        // Recheck action areas for remaining selected cards
+        const remainingSelected = handCardArea.getSelectedCards();
+        if (remainingSelected.length > 0) {
+          checkActionAreas(remainingSelected[remainingSelected.length - 1]);
+        } else {
+          hideAllActionAreas();
+        }
+        return;
+      }
+      
+      if (fightWithWeaponArea.visible && fightWithWeaponArea.isOverArea(mouseWorld) && fightWithWeaponArea.canPerformAction(selectedCard)) {
+        fightWithWeaponArea.performAction(selectedCard);
+        // Reset dragState after action
+        dragState.sourceArea = undefined;
+        // Recheck action areas for remaining selected cards
+        const remainingSelected = handCardArea.getSelectedCards();
+        if (remainingSelected.length > 0) {
+          checkActionAreas(remainingSelected[remainingSelected.length - 1]);
+        } else {
+          hideAllActionAreas();
+        }
+        return;
+      }
+      
+      if (fightBarehandedArea.visible && fightBarehandedArea.isOverArea(mouseWorld) && fightBarehandedArea.canPerformAction(selectedCard)) {
+        fightBarehandedArea.performAction(selectedCard);
+        // Reset dragState after action
+        dragState.sourceArea = undefined;
+        // Recheck action areas for remaining selected cards
+        const remainingSelected = handCardArea.getSelectedCards();
+        if (remainingSelected.length > 0) {
+          checkActionAreas(remainingSelected[remainingSelected.length - 1]);
+        } else {
+          hideAllActionAreas();
+        }
+        return;
+      }
+      
+      // Reset dragState if no action was performed
+      dragState.sourceArea = undefined;
+    }
     
     // Check draw deck click
     const drawPileIntersects = raycaster.intersectObject(drawDeck.getMesh());
@@ -874,6 +946,14 @@ window.addEventListener('mouseup', (event) => {
       updateFightWithWeaponVisibility(); // Reset visibility after drop
       console.log('Card dropped on action area, checking hand size...');
       checkSingleCardInRoom();
+      
+      // Recheck action areas for remaining selected cards
+      const selectedCards = handCardArea.getSelectedCards();
+      if (selectedCards.length > 0) {
+        checkActionAreas(selectedCards[selectedCards.length - 1]);
+      } else {
+        hideAllActionAreas();
+      }
     } else {
       // Return card to its original position
       const card = dragState.card;
@@ -912,7 +992,18 @@ window.addEventListener('mouseup', (event) => {
     if (clickedCard.isSelected) {
       clickedCard.isSelected = false;
       clickedCard.updateAppearance(false, false);
-      updateActionAreaVisibility(null);
+      
+      // After deselecting, check if there are other selected cards
+      const selectedCards = handCardArea.getSelectedCards();
+      if (selectedCards.length > 0) {
+        // Get the most recently selected card
+        const lastSelectedCard = selectedCards[selectedCards.length - 1];
+        // Check action areas for the last selected card
+        checkActionAreas(lastSelectedCard);
+      } else {
+        // No cards selected, hide all action areas
+        hideAllActionAreas();
+      }
     } else {
       // Deselect all other cards if shift key is not pressed
       if (!isShiftKey) {
@@ -922,7 +1013,9 @@ window.addEventListener('mouseup', (event) => {
       // Select the clicked card
       clickedCard.isSelected = true;
       clickedCard.updateAppearance(false, false);
-      updateActionAreaVisibility(clickedCard);
+      
+      // Check action areas for the newly selected card
+      checkActionAreas(clickedCard);
     }
   }
   
@@ -1269,6 +1362,64 @@ export function updateActionAreaVisibility(selectedCard: CardMesh | null) {
   const isInHandArea = handCardArea.getCards().includes(selectedCard);
   if (hasEquippedWeapon && isInHandArea) {
     fightWithWeaponArea.setVisible(true);
+  }
+}
+
+// Function to hide all action areas
+function hideAllActionAreas() {
+  usePotionArea.setVisible(false);
+  equipWeaponArea.setVisible(false);
+  fightWithWeaponArea.setVisible(false);
+  fightBarehandedArea.setVisible(false);
+}
+
+// Function to check and update action areas for a card
+function checkActionAreas(card: CardMesh) {
+  const isInHandArea = handCardArea.getCards().includes(card);
+  const isInWeaponArea = weaponCardArea.getCards().includes(card);
+  
+  // Hide all action areas first
+  hideAllActionAreas();
+  
+  // Check potion condition
+  if (card.suit === 'hearts' && !potionUsedInCurrentRoom) {
+    usePotionArea.setVisible(true);
+  }
+  
+  // Check weapon equip condition
+  if (card.suit === 'diamonds' && isInHandArea) {
+    equipWeaponArea.setVisible(true);
+  }
+  
+  // Check fight with weapon condition
+  if ((card.suit === 'spades' || card.suit === 'clubs') && isInHandArea) {
+    const hasWeaponEquipped = weaponCardArea.getCards().some(card => card.suit === 'diamonds');
+    if (hasWeaponEquipped) {
+      // Check if there are any enemies in weapon area
+      const enemyCards = weaponCardArea.getCards().filter(card => 
+        card.suit === 'spades' || card.suit === 'clubs'
+      );
+      
+      if (enemyCards.length === 0) {
+        // No enemies yet, allow any enemy
+        fightWithWeaponArea.setVisible(true);
+      } else {
+        // Get the most recent enemy
+        const topEnemy = enemyCards[enemyCards.length - 1];
+        const topEnemyValue = getCardValue(topEnemy);
+        const selectedValue = getCardValue(card);
+        
+        // Only show if selected enemy rank is less than top enemy rank
+        if (selectedValue < topEnemyValue) {
+          fightWithWeaponArea.setVisible(true);
+        }
+      }
+    }
+  }
+  
+  // Check fight barehanded condition
+  if ((card.suit === 'spades' || card.suit === 'clubs') && isInHandArea) {
+    fightBarehandedArea.setVisible(true);
   }
 }
 
