@@ -16,7 +16,7 @@ import { Deck } from './Deck';
 
 // Create seed display
 const seedDisplay = new Label({
-  position: { top: '20px', left: '20px' },
+  position: { top: '35%', left: '25%' },  // Over draw deck
   style: {
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     color: 'white',
@@ -24,59 +24,26 @@ const seedDisplay = new Label({
     borderRadius: '4px',
     fontFamily: 'monospace',
     fontSize: '14px',
-    transform: 'none'
+    transform: 'translateX(-50%)'
   }
 });
 
-// Create hands and discards counter labels
-let remainingHands = 5;
-let remainingDiscards = 3;
-let playerMoney = 10;
-
-const handsLabel = new Label({
-  position: { bottom: '20px', left: '20px' },
+// Create health label
+let playerHealth = 20;
+const healthLabel = new Label({
+  position: { top: '65%', left: '25%' },  // Under draw deck
   style: {
-    backgroundColor: 'rgba(0, 100, 0, 0.7)',  // Dark green background
-    color: '#90EE90',  // Light green text
+    backgroundColor: 'rgba(139, 0, 0, 0.5)',  // Lighter red background
+    color: '#FF6B6B',  // Lighter red text
     padding: '8px 16px',
     borderRadius: '4px',
     fontFamily: 'monospace',
     fontSize: '14px',
-    transform: 'none'
+    transform: 'translateX(-50%)'
   }
 });
-handsLabel.setText(`Hands: ${remainingHands}`);
-handsLabel.show();
-
-const discardsLabel = new Label({
-  position: { bottom: '60px', left: '20px' },
-  style: {
-    backgroundColor: 'rgba(139, 0, 0, 0.7)',  // Dark red background
-    color: '#FFB6C1',  // Light red text
-    padding: '8px 16px',
-    borderRadius: '4px',
-    fontFamily: 'monospace',
-    fontSize: '14px',
-    transform: 'none'
-  }
-});
-discardsLabel.setText(`Discards: ${remainingDiscards}`);
-discardsLabel.show();
-
-const moneyLabel = new Label({
-  position: { bottom: '100px', left: '20px' },
-  style: {
-    backgroundColor: 'rgba(184, 134, 11, 0.7)',  // Dark gold background
-    color: '#FFD700',  // Gold text
-    padding: '8px 16px',
-    borderRadius: '4px',
-    fontFamily: 'monospace',
-    fontSize: '14px',
-    transform: 'none'
-  }
-});
-moneyLabel.setText(`Money: $${playerMoney}`);
-moneyLabel.show();
+healthLabel.setText(`Health: ${playerHealth}`);
+healthLabel.show();
 
 // Register seed change callback
 SeedUtils.onSeedChange((seed: string) => {
@@ -194,47 +161,63 @@ function hideAllDeckCards() {
   hideAllCardAreas();
 }
 
+// Function to enter a new room by filling empty slots with cards from draw deck
+function enterNewRoom() {
+  const currentHandSize = handCardArea.getCards().length;
+  const emptySlots = 4 - currentHandSize; // Maximum hand size is 4
+  
+  // Draw cards to fill empty slots
+  const drawDeckCards = drawDeck.getCards();
+  const cardsToDrawCount = Math.min(emptySlots, drawDeckCards.length);
+  
+  for (let i = 0; i < cardsToDrawCount; i++) {
+    const drawnCard = drawDeckCards[drawDeckCards.length - 1];
+    drawDeck.removeCard(drawnCard);
+    drawCardToHand(drawnCard);
+  }
+  
+  updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
+  updateHandDisplay();
+  updateButtonStates();
+}
+
 // Function to initialize all cards and decks
 function initializeCards() {
-  // Create initial Minor Arcana cards and add them to the draw deck
+  // Create initial cards with specific requirements
   const initialCards: CardMesh[] = [];
-  for (let i = 0; i < CARD_VALUES.length * 4; i++) {
-    const valueIndex = i % CARD_VALUES.length;
-    const number = CARD_VALUES[valueIndex];
-    const suit = i < CARD_VALUES.length ? 'spades' : 
-                i < CARD_VALUES.length * 2 ? 'hearts' :
-                i < CARD_VALUES.length * 3 ? 'clubs' : 'diamonds';
-    
-    const isFaceDown = false; // Always face up
-    const isNegative = SeedUtils.seededRandom() < 0.2; // 20% chance of being negative
-    const isFoiled = SeedUtils.seededRandom() < 0.1; // 10% chance of being foiled
-    const isCorrupted = SeedUtils.seededRandom() < 0.15; // 15% chance of being corrupted
-    const isCharged = SeedUtils.seededRandom() < 0.12; // 12% chance of being charged
-    
-    // Create effect order array based on active effects
-    const activeEffects: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
-    if (isNegative) activeEffects.push('negative');
-    if (isCorrupted) activeEffects.push('corrupted');
-    if (isCharged) activeEffects.push('charged');
-    if (isFoiled) activeEffects.push('foiled');
-    // Randomly shuffle the effect order
-    for (let i = activeEffects.length - 1; i > 0; i--) {
-      const j = Math.floor(SeedUtils.seededRandom() * (i + 1));
-      [activeEffects[i], activeEffects[j]] = [activeEffects[j], activeEffects[i]];
-    }
-    
-    const card = new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, activeEffects, false) as unknown as CardMesh;
-    initialCards.push(card);
+  
+  // Helper function to create a card
+  const createCard = (number: string, suit: Suit) => {
+    return new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, false, false, false, false, false, [], false) as unknown as CardMesh;
+  };
+
+  // Add all spades
+  CARD_VALUES.forEach(number => {
+    initialCards.push(createCard(number, 'spades'));
+  });
+
+  // Add all clubs
+  CARD_VALUES.forEach(number => {
+    initialCards.push(createCard(number, 'clubs'));
+  });
+
+  // Add only numbered hearts (2-10)
+  CARD_VALUES.filter(value => !isNaN(Number(value))).forEach(number => {
+    initialCards.push(createCard(number, 'hearts'));
+  });
+
+  // Add only numbered diamonds (2-10)
+  CARD_VALUES.filter(value => !isNaN(Number(value))).forEach(number => {
+    initialCards.push(createCard(number, 'diamonds'));
+  });
+
+  // Shuffle the cards using seeded random
+  for (let i = initialCards.length - 1; i > 0; i--) {
+    const j = Math.floor(SeedUtils.seededRandom() * (i + 1));
+    [initialCards[i], initialCards[j]] = [initialCards[j], initialCards[i]];
   }
 
-  // Randomly disable one card
-  const randomIndex = Math.floor(SeedUtils.seededRandom() * initialCards.length);
-  initialCards[randomIndex].setDisabled(true);
-
-  // Add 10 extra random cards to bottom of draw deck first
-  addCardsToDrawDeck(10);
-
-  // Add all regular cards on top of the extra cards
+  // Add all shuffled cards to the draw deck
   initialCards.forEach(card => drawDeck.addCard(card));
 
   // Show only hand area initially
@@ -244,6 +227,9 @@ function initializeCards() {
 
   // Update initial deck counts
   updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
+  
+  // Enter first room
+  enterNewRoom();
 }
 
 // Drag state
@@ -286,114 +272,9 @@ function updateHandDisplay() {
   }
 }
 
-// Function to order cards by rank
-function orderByRank() {
-  // Sort cards by rank first, then by suit
-  const cards = handCardArea.getCards();
-  
-  const sortedIndices = cards
-    .map((card, index) => ({ card, index }))
-    .sort((a, b) => {
-      // Convert face cards to numeric values for sorting
-      const rankA = getRankValue(a.card.number);
-      const rankB = getRankValue(b.card.number);
-      
-      if (rankA !== rankB) {
-        return rankB - rankA;
-      }
-      
-      // If ranks are equal, sort by suit
-      const suitOrder = { spades: 1, hearts: 2, clubs: 3, diamonds: 4 };
-      return suitOrder[a.card.suit as keyof typeof suitOrder] - suitOrder[b.card.suit as keyof typeof suitOrder];
-    })
-    .map((item, index) => ({ oldIndex: item.index, newIndex: index }));
-
-  // Update card positions
-  handCardArea.reorderCards(sortedIndices);
-  updateHandDisplay();
-  updateButtonStates();
-}
-
-// Function to order cards by suit
-function orderBySuit() {
-  // Sort cards by suit first, then by rank
-  const cards = handCardArea.getCards();
-  
-  const sortedIndices = cards
-    .map((card, index) => ({ card, index }))
-    .sort((a, b) => {
-      // First sort by suit
-      const suitOrder = { spades: 1, hearts: 2, clubs: 3, diamonds: 4 };
-      const suitCompare = suitOrder[a.card.suit as keyof typeof suitOrder] - suitOrder[b.card.suit as keyof typeof suitOrder];
-      
-      if (suitCompare !== 0) {
-        return suitCompare;
-      }
-      
-      // If suits are equal, sort by rank (descending)
-      const rankA = getRankValue(a.card.number);
-      const rankB = getRankValue(b.card.number);
-      return rankB - rankA;
-    })
-    .map((item, index) => ({ oldIndex: item.index, newIndex: index }));
-
-  // Update card positions
-  handCardArea.reorderCards(sortedIndices);
-  updateHandDisplay();
-  updateButtonStates();
-}
-
-// Helper function to convert card ranks to numeric values
-function getRankValue(rank: string): number {
-  switch (rank) {
-    case 'A': return 14;
-    case 'K': return 13;
-    case 'Q': return 12;
-    case 'J': return 11;
-    default: return parseInt(rank) || 0;
-  }
-}
-
 // Function to shuffle cards
 function shuffleCards() {
   handCardArea.shuffleCards();
-  updateHandDisplay();
-  updateButtonStates();
-}
-
-// Function to move selected cards to playing hand
-function moveSelectedCardsToPlayingHand() {
-  // Get selected cards in their left-to-right order based on current x position
-  const selectedCards = handCardArea.getCards()
-    .filter(card => card.isSelected)
-    .sort((a, b) => a.position.x - b.position.x);
-
-  if (selectedCards.length === 0) return;
-  
-  // Check if there's room in the playing hand
-  if (handCardArea.getCount() + selectedCards.length > 4) {
-    // Could add some visual feedback here
-    return;
-  }
-
-  // Check if any selected card is corrupted
-  const hasCorruptedCard = selectedCards.some(card => card.isCorrupted);
-  
-  // Move selected cards to playing hand in their left-to-right order
-  selectedCards.forEach(card => {
-    handCardArea.deselectAllCards();
-    handCardArea.removeCard(card);
-    if (card.isFaceDown) {
-      card.flipCard(); // Flip the card face up if it was face down
-    }
-    // If any card was corrupted, make this card corrupted too
-    if (hasCorruptedCard && !card.isCorrupted) {
-      card.setCorrupted(true);
-    }
-    handCardArea.addCard(card);
-  });
-  
-  // Update displays
   updateHandDisplay();
   updateButtonStates();
 }
@@ -412,6 +293,11 @@ function shouldDrawFaceDown(): boolean {
 
 // Function to draw a card from draw deck to hand area with face down check
 function drawCardToHand(card: CardMesh) {
+  // Check if hand is full using hand area's built-in limit
+  if (handCardArea.getCards().length >= 4) {
+    return;
+  }
+
   const shouldBeFaceDown = shouldDrawFaceDown();
   if (shouldBeFaceDown && !card.isFaceDown) {
     card.flipCard(); // Make the card face down
@@ -424,9 +310,6 @@ function moveSelectedCardsToDiscard() {
   const selectedCards = handCardArea.getSelectedCards();
   if (selectedCards.length === 0) return;
   
-  // Check if we have discards remaining
-  if (remainingDiscards <= 0) return;
-  
   // Move selected cards directly to discard
   selectedCards.forEach(card => {
     card.isSelected = false;
@@ -438,13 +321,12 @@ function moveSelectedCardsToDiscard() {
     discardDeck.addCard(card);
   });
   
-  // Decrease remaining discards counter
-  remainingDiscards--;
-  discardsLabel.setText(`Discards: ${remainingDiscards}`);
-  
-  // Draw the same number of cards from the draw deck if available
+  // Draw the same number of cards from the draw deck if available and if there's space
   const drawDeckCards = drawDeck.getCards();
-  for (let i = 0; i < selectedCards.length && drawDeckCards.length > 0; i++) {
+  const availableSpace = 4 - handCardArea.getCards().length;
+  const cardsToDrawCount = Math.min(selectedCards.length, drawDeckCards.length, availableSpace);
+  
+  for (let i = 0; i < cardsToDrawCount; i++) {
     const drawnCard = drawDeckCards[drawDeckCards.length - 1];
     drawDeck.removeCard(drawnCard);
     drawCardToHand(drawnCard);
@@ -460,40 +342,33 @@ function moveSelectedCardsToDiscard() {
 let hoveredButton: Button | null = null;
 
 // Create buttons
-const shuffleButton = new Button('SHUFFLE', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, undefined, () => {
-  shuffleCards();
+const skipRoomButton = new Button('SKIP ROOM', BUTTON_WIDTH, BUTTON_HEIGHT, '#4CAF50', () => {
+  // Discard all current cards
+  discardAllCards();
+  // Enter new room to fill empty slots
+  enterNewRoom();
 });
-shuffleButton.setPosition(-BUTTON_SPACING * 1.2, BUTTON_Y_POSITION);
-
-const rankButton = new Button('BY RANK', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, undefined, () => {
-  orderByRank();
-});
-rankButton.setPosition(-BUTTON_SPACING * 0.6, BUTTON_Y_POSITION);
-
-const suitButton = new Button('BY SUIT', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, undefined, () => {
-  orderBySuit();
-});
-suitButton.setPosition(0, BUTTON_Y_POSITION);
+skipRoomButton.setPosition(-BUTTON_SPACING, ACTION_BUTTON_Y_POSITION);
 
 const discardButton = new Button('DISCARD', BUTTON_WIDTH, BUTTON_HEIGHT, '#F44336', () => {
   moveSelectedCardsToDiscard();
-}, () => handCardArea.getCards().some(card => card.isSelected) && remainingDiscards > 0);
+}, () => handCardArea.getCards().some(card => card.isSelected));
 discardButton.setPosition(BUTTON_SPACING, ACTION_BUTTON_Y_POSITION);
 
 const drawOneButton = new Button('DRAW ONE', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#FF9800', () => {
   const drawDeckCards = drawDeck.getCards();
-  if (drawDeckCards.length > 0) {
+  if (drawDeckCards.length > 0 && handCardArea.getCards().length < 4) {
     const drawnCard = drawDeckCards[drawDeckCards.length - 1];
     drawDeck.removeCard(drawnCard);
     drawCardToHand(drawnCard);
     updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
   }
-});
-drawOneButton.setPosition(-DECK_X_OFFSET, DECK_Y_POSITION - DECK_HEIGHT + BUTTON_HEIGHT);
+}, () => drawDeck.getCards().length > 0 && handCardArea.getCards().length < 4);
+drawOneButton.setPosition(-DECK_X_OFFSET, DECK_Y_POSITION - DECK_HEIGHT + BUTTON_HEIGHT - 0.8);
 
 const discardAllButton = new Button('DISCARD ALL', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#F44336', () => {
   discardAllCards();
-}, () => remainingDiscards > 0);
+});
 discardAllButton.setPosition(DECK_X_OFFSET, DECK_Y_POSITION - DECK_HEIGHT + BUTTON_HEIGHT);
 
 // Create randomize seed button
@@ -503,13 +378,9 @@ const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGH
   drawDeck.clear();
   discardDeck.clear();
   
-  // Reset counters
-  remainingHands = 5;
-  remainingDiscards = 3;
-  playerMoney = 10;
-  handsLabel.setText(`Hands: ${remainingHands}`);
-  discardsLabel.setText(`Discards: ${remainingDiscards}`);
-  moneyLabel.setText(`Money: $${playerMoney}`);
+  // Reset health
+  playerHealth = 20;
+  healthLabel.setText(`Health: ${playerHealth}`);
   
   // Generate new seed and re-initialize
   SeedUtils.randomizeSeed();
@@ -518,8 +389,29 @@ const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGH
 randomizeButton.setPosition(-viewSize * aspectRatio + 1.0, viewSize - 1.2); // Position under seed label
 scene.add(randomizeButton);
 
+// Create reset game button
+const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9C27B0', () => {
+  // Clear all card areas
+  handCardArea.clear();
+  drawDeck.clear();
+  discardDeck.clear();
+  
+  // Reset health
+  playerHealth = 20;
+  healthLabel.setText(`Health: ${playerHealth}`);
+  
+  // Get the current seed from the display and reset it
+  const currentSeed = seedDisplay.getText().replace('Seed: ', '');
+  SeedUtils.setSeed(currentSeed);
+  
+  // Re-initialize with same seed
+  initializeCards();
+});
+resetButton.setPosition(-viewSize * aspectRatio + 2.5, viewSize - 1.2); // Position next to new seed button
+scene.add(resetButton);
+
 // Create buttons array for tracking
-const buttons = [shuffleButton, rankButton, suitButton, discardButton, drawOneButton, discardAllButton, randomizeButton];
+const buttons = [skipRoomButton, discardButton, drawOneButton, discardAllButton, randomizeButton, resetButton];
 buttons.forEach(button => scene.add(button));
 
 // Update button states
@@ -793,22 +685,11 @@ function createRandomCard(): CardMesh {
   const suit = ['spades', 'hearts', 'clubs', 'diamonds'][Math.floor(SeedUtils.seededRandom() * 4)] as Suit;
 
   const isFaceDown = false; // Always face up
-  const isNegative = SeedUtils.seededRandom() < 0.2;
-  const isFoiled = SeedUtils.seededRandom() < 0.1;
-  const isCorrupted = SeedUtils.seededRandom() < 0.15;
-  const isCharged = SeedUtils.seededRandom() < 0.12;
-  
-  // Create effect order array based on active effects
+  const isNegative = false;
+  const isFoiled = false;
+  const isCorrupted = false;
+  const isCharged = false;
   const activeEffects: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
-  if (isNegative) activeEffects.push('negative');
-  if (isCorrupted) activeEffects.push('corrupted');
-  if (isCharged) activeEffects.push('charged');
-  if (isFoiled) activeEffects.push('foiled');
-  // Randomly shuffle the effect order
-  for (let i = activeEffects.length - 1; i > 0; i--) {
-    const j = Math.floor(SeedUtils.seededRandom() * (i + 1));
-    [activeEffects[i], activeEffects[j]] = [activeEffects[j], activeEffects[i]];
-  }
   
   const card = new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, activeEffects) as unknown as CardMesh;
   return card;
@@ -981,9 +862,6 @@ function updatePreviewCard(card: CardMesh | null) {
 
 // Function to discard all cards
 function discardAllCards() {
-  // Check if we have discards remaining
-  if (remainingDiscards <= 0) return;
-  
   const cardsToDiscard = [...handCardArea.getCards()];
   const numberOfCardsToDiscard = cardsToDiscard.length;
 
@@ -993,12 +871,11 @@ function discardAllCards() {
     discardDeck.addCard(card);
   });
 
-  // Decrease remaining discards counter
-  remainingDiscards--;
-  discardsLabel.setText(`Discards: ${remainingDiscards}`);
-
+  // Draw the same number of cards from the draw deck if available
   const drawDeckCards = drawDeck.getCards();
-  for (let i = 0; i < numberOfCardsToDiscard && drawDeckCards.length > 0; i++) {
+  const cardsToDrawCount = Math.min(numberOfCardsToDiscard, drawDeckCards.length, 4);
+
+  for (let i = 0; i < cardsToDrawCount; i++) {
     const drawnCard = drawDeckCards[drawDeckCards.length - 1];
     drawDeck.removeCard(drawnCard);
     drawCardToHand(drawnCard);

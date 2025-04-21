@@ -98,19 +98,19 @@ export class Deck {
         if (handCardArea) {
             const cards = [...this.getCards()];
             cards.forEach(card => {
-                // Create a copy of the card
+                // Create a copy of the card with no special states
                 const cardCopy = new Card(
                     card.number,
                     card.suit,
                     2, // Use standard card width
                     3, // Use standard card height
                     false, // Always face up
-                    card.isNegative,
-                    card.isFoiled,
-                    card.isCorrupted,
-                    card.isCharged,
-                    card.effectOrder,
-                    card.suit !== 'arcana' && card.suit !== 'zodiac' && card.suit !== 'pack'
+                    false, // No negative state
+                    false, // No foiled state
+                    false, // No corrupted state
+                    false, // No charged state
+                    [], // No effects
+                    false // Not disabled
                 ) as unknown as CardMesh;
                 handCardArea.addCard(cardCopy);
             });

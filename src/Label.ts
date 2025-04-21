@@ -56,6 +56,10 @@ export class Label {
     this.element.textContent = text;
   }
 
+  getText(): string {
+    return this.element.textContent || '';
+  }
+
   setPosition(position: { top?: string; left?: string; right?: string; bottom?: string }) {
     if (position.top) this.element.style.top = position.top;
     if (position.left) this.element.style.left = position.left;
