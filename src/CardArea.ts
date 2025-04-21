@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { CardMesh } from './types';
 import { SeedUtils } from './SeedUtils';
-import { updatePreviewText } from './main';
 
 // Constants
 const CARD_WIDTH = 2;
@@ -20,6 +19,10 @@ interface SlotMesh extends THREE.Mesh {
   indicator: THREE.Mesh;
 }
 
+export interface CardAreaCallbacks {
+  onActionAreaVisibilityChange?: (card: CardMesh | null) => void;
+}
+
 export class CardArea {
   private cards: CardMesh[] = [];
   private slots: THREE.Vector3[] = [];
@@ -35,13 +38,22 @@ export class CardArea {
   private hoveredCard: CardMesh | null = null;
   private readonly MAX_SELECTED_CARDS = 5;
   private slotIndicators: THREE.Mesh[] = [];
+  private callbacks: CardAreaCallbacks;
 
-  constructor(scene: THREE.Scene, maxCards: number = 10, yPosition: number = 0, areaWidth: number = 15, xPosition: number = 0) {
+  constructor(
+    scene: THREE.Scene, 
+    maxCards: number = 10, 
+    yPosition: number = 0, 
+    areaWidth: number = 15, 
+    xPosition: number = 0,
+    callbacks: CardAreaCallbacks = {}
+  ) {
     this.scene = scene;
     this.maxCards = maxCards;
     this.yPosition = yPosition;
     this.xPosition = xPosition;
     this.areaWidth = areaWidth;
+    this.callbacks = callbacks;
     this.createSlots(0); // Start with no slots
     this.backgroundPanel = this.createBackgroundPanel();
     if (this.isVisible) {
@@ -116,16 +128,12 @@ export class CardArea {
     // Sort cards array by originalIndex to ensure correct order
     this.cards.sort((a, b) => a.originalIndex - b.originalIndex);
     
-    // If we have a hovered card, update its preview text to reflect new adjacent cards
+    // If we have a hovered card, just update its state
     if (this.hoveredCard) {
       const hoveredIndex = this.cards.findIndex(card => card === this.hoveredCard);
-      if (hoveredIndex !== -1) {
-        // Force update preview text with current card order
-        updatePreviewText(this.hoveredCard);
-      } else {
+      if (hoveredIndex === -1) {
         // If hovered card is no longer in this area, clear hover state
         this.hoveredCard = null;
-        updatePreviewText(null);
       }
     }
   }
@@ -291,11 +299,6 @@ export class CardArea {
     
     // Update card references for all cards in the area
     this.updateCardReferences();
-    
-    // Force update preview text for currently hovered card
-    if (this.hoveredCard) {
-      updatePreviewText(this.hoveredCard);
-    }
   }
 
   setVisible(visible: boolean) {
@@ -427,12 +430,9 @@ export class CardArea {
         card.updateAppearance(false, isHovered);
       });
 
-      // Update hoveredCard reference and preview text if the hover state changed
+      // Update hoveredCard reference if the hover state changed
       if (this.hoveredCard !== newHoveredCard) {
         this.hoveredCard = newHoveredCard;
-        if (newHoveredCard) {
-          updatePreviewText(newHoveredCard);
-        }
       }
     }
 
@@ -450,7 +450,7 @@ export class CardArea {
     // If no card was clicked, deselect all cards
     if (intersects.length === 0) {
       this.deselectAllCards();
-      updateActionAreaVisibility(null);
+      this.callbacks.onActionAreaVisibilityChange?.(null);
       return false;
     }
 

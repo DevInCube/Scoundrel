@@ -16,7 +16,7 @@ import { CardActionArea } from './CardActionArea';
 
 // Create seed display
 const seedDisplay = new Label({
-  position: { top: '35%', left: '25%' },  // Over draw deck
+  position: { top: '15%', left: '50%' },  // Position higher above hand area
   style: {
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     color: 'white',
@@ -24,14 +24,14 @@ const seedDisplay = new Label({
     borderRadius: '4px',
     fontFamily: 'monospace',
     fontSize: '14px',
-    transform: 'translateX(-50%)'
+    transform: 'translateX(-50%)' // Center the label horizontally
   }
 });
 
 // Create health label
 let playerHealth = 20;
 const healthLabel = new Label({
-  position: { top: '35%', left: '25%' },  // Move health label up with decks
+  position: { top: '45%', left: '25%' },  // Move health label lower
   style: {
     backgroundColor: 'rgba(139, 0, 0, 0.5)',  // Lighter red background
     color: '#FF6B6B',  // Lighter red text
@@ -64,7 +64,7 @@ gameOverLabel.hide();
 // Create room counter label
 let roomCount = 1;
 const roomCountLabel = new Label({
-  position: { top: '50%', left: '25%' },  // Move room counter up with decks
+  position: { top: '48%', left: '25%' },  // Move room label slightly higher
   style: {
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     color: '#FFD700',  // Gold color
@@ -171,6 +171,11 @@ const usePotionArea = new CardActionArea(
     'Use Potion',
     (card: CardMesh) => card.suit === 'hearts' && !potionUsedInCurrentRoom,
     (card: CardMesh) => {
+        // Deselect the card before moving it
+        card.isSelected = false;
+        card.updateAppearance(false, false);
+        handCardArea.deselectAllCards();
+        
         // Convert card number to numeric value
         const value = card.number === 'A' ? 1 :
                      card.number === 'J' ? 11 :
@@ -192,6 +197,14 @@ const usePotionArea = new CardActionArea(
         potionUsedInCurrentRoom = true;
         usePotionArea.setVisible(false);
         console.log('Potion used in this room, cannot use another until next room');
+
+        // Check if only one card remains in hand area
+        const handCards = handCardArea.getCards();
+        console.log(`Checking hand cards after potion use: ${handCards.length} cards remaining`);
+        if (handCards.length === 1) {
+            console.log('Only one card left after using potion, entering new room...');
+            enterNewRoom();
+        }
     }
 );
 // Hide potion area by default
@@ -199,6 +212,11 @@ usePotionArea.setVisible(false);
 
 // Function to get card numeric value
 function getCardValue(card: CardMesh): number {
+    // For enemy cards (spades and clubs), Ace is highest (14)
+    if ((card.suit === 'spades' || card.suit === 'clubs') && card.number === 'A') {
+        return 14;
+    }
+    // For other cards, use normal values (Ace = 1)
     return card.number === 'A' ? 1 :
            card.number === 'J' ? 11 :
            card.number === 'Q' ? 12 :
@@ -248,9 +266,16 @@ const equipWeaponArea = new CardActionArea(
     'Equip Weapon',
     (card: CardMesh) => card.suit === 'diamonds',
     (card: CardMesh) => {
+        // Deselect the card before moving it
+        card.isSelected = false;
+        card.updateAppearance(false, false);
+        handCardArea.deselectAllCards();
+        
         // Move all current weapon cards to discard
         const weaponCards = [...weaponCardArea.getCards()];
         weaponCards.forEach(weaponCard => {
+            weaponCard.isSelected = false;
+            weaponCard.updateAppearance(false, false);
             weaponCardArea.removeCard(weaponCard);
             discardDeck.addCard(weaponCard);
         });
@@ -276,6 +301,11 @@ const fightWithWeaponArea = new CardActionArea(
     'Fight with Weapon',
     (card: CardMesh) => card.suit === 'clubs' || card.suit === 'spades',
     (card: CardMesh) => {
+        // Deselect the card before moving it
+        card.isSelected = false;
+        card.updateAppearance(false, false);
+        handCardArea.deselectAllCards();
+        
         // Get the weapon card's value
         const weaponCard = weaponCardArea.getCards().find(card => card.suit === 'diamonds');
         if (!weaponCard) {
@@ -315,6 +345,11 @@ const fightBarehandedArea = new CardActionArea(
     'Fight Barehanded',
     (card: CardMesh) => card.suit === 'spades' || card.suit === 'clubs',
     (card: CardMesh) => {
+        // Deselect the card before moving it
+        card.isSelected = false;
+        card.updateAppearance(false, false);
+        handCardArea.deselectAllCards();
+        
         // Convert card number to numeric value for damage calculation
         const value = card.number === 'A' ? 1 :
                      card.number === 'J' ? 11 :
@@ -412,10 +447,12 @@ function enterNewRoom() {
   
   updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
   updateHandDisplay();
-  updateButtonStates();
   
   // Reset the skipped room flag when a room is completed normally
   previousRoomWasSkipped = false;
+  
+  // Update button states to reflect the new previousRoomWasSkipped value
+  updateButtonStates();
 }
 
 // Function to check and handle single card in room
@@ -542,6 +579,7 @@ function moveSelectedCardsToDiscard() {
   // Move selected cards directly to discard
   selectedCards.forEach(card => {
     card.isSelected = false;
+    card.updateAppearance(false, false);
     handCardArea.deselectAllCards();
     handCardArea.removeCard(card);
     if (card.isFaceDown) {
@@ -586,12 +624,13 @@ const skipRoomButton = new Button('SKIP ROOM', BUTTON_WIDTH, BUTTON_HEIGHT, '#4C
   // Update button states to reflect the new previousRoomWasSkipped value
   updateButtonStates();
 }, () => !previousRoomWasSkipped); // Only enable if previous room wasn't skipped
-skipRoomButton.setPosition(-BUTTON_SPACING, ACTION_BUTTON_Y_POSITION);
+skipRoomButton.setPosition(-DECK_X_OFFSET, DECK_Y_POSITION - 4); // Below room label
 
 // Create randomize seed button
 const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#2196F3', () => {
   // Clear all card areas
   handCardArea.clear();
+  weaponCardArea.clear();  // Clear weapon area
   drawDeck.clear();
   discardDeck.clear();
   
@@ -612,13 +651,14 @@ const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGH
   SeedUtils.randomizeSeed();
   initializeCards();
 });
-randomizeButton.setPosition(-viewSize * aspectRatio + 1.0, viewSize - 1.2); // Position under seed label
+randomizeButton.setPosition(-1.5, 5); // Position higher under seed label
 scene.add(randomizeButton);
 
 // Create reset game button
 const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9C27B0', () => {
   // Clear all card areas
   handCardArea.clear();
+  weaponCardArea.clear();  // Clear weapon area
   drawDeck.clear();
   discardDeck.clear();
   
@@ -642,7 +682,7 @@ const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9
   // Re-initialize with same seed
   initializeCards();
 });
-resetButton.setPosition(-viewSize * aspectRatio + 2.5, viewSize - 1.2); // Position next to new seed button
+resetButton.setPosition(1.5, 5); // Position higher next to new seed button
 scene.add(resetButton);
 
 // Create buttons array for tracking
@@ -766,10 +806,6 @@ window.addEventListener('mousemove', (event) => {
     const discardHovered = discardDeck.getCardArea().handleMouseMove(raycaster);
     if (discardHovered) hoveredCard = discardHovered;
   }
-  
-  if (hoveredCard) {
-    updatePreviewCard(hoveredCard);
-  }
 
   // Check button hover
   let newHoveredButton: Button | null = null;
@@ -817,9 +853,7 @@ window.addEventListener('mousedown', (event) => {
       // Check action area clicks
       if (usePotionArea.visible && usePotionArea.isOverArea(mouseWorld) && usePotionArea.canPerformAction(selectedCard)) {
         usePotionArea.performAction(selectedCard);
-        // Reset dragState after action
         dragState.sourceArea = undefined;
-        // Recheck action areas for remaining selected cards
         const remainingSelected = handCardArea.getSelectedCards();
         if (remainingSelected.length > 0) {
           checkActionAreas(remainingSelected[remainingSelected.length - 1]);
@@ -831,9 +865,7 @@ window.addEventListener('mousedown', (event) => {
       
       if (equipWeaponArea.visible && equipWeaponArea.isOverArea(mouseWorld) && equipWeaponArea.canPerformAction(selectedCard)) {
         equipWeaponArea.performAction(selectedCard);
-        // Reset dragState after action
         dragState.sourceArea = undefined;
-        // Recheck action areas for remaining selected cards
         const remainingSelected = handCardArea.getSelectedCards();
         if (remainingSelected.length > 0) {
           checkActionAreas(remainingSelected[remainingSelected.length - 1]);
@@ -845,9 +877,7 @@ window.addEventListener('mousedown', (event) => {
       
       if (fightWithWeaponArea.visible && fightWithWeaponArea.isOverArea(mouseWorld) && fightWithWeaponArea.canPerformAction(selectedCard)) {
         fightWithWeaponArea.performAction(selectedCard);
-        // Reset dragState after action
         dragState.sourceArea = undefined;
-        // Recheck action areas for remaining selected cards
         const remainingSelected = handCardArea.getSelectedCards();
         if (remainingSelected.length > 0) {
           checkActionAreas(remainingSelected[remainingSelected.length - 1]);
@@ -859,9 +889,7 @@ window.addEventListener('mousedown', (event) => {
       
       if (fightBarehandedArea.visible && fightBarehandedArea.isOverArea(mouseWorld) && fightBarehandedArea.canPerformAction(selectedCard)) {
         fightBarehandedArea.performAction(selectedCard);
-        // Reset dragState after action
         dragState.sourceArea = undefined;
-        // Recheck action areas for remaining selected cards
         const remainingSelected = handCardArea.getSelectedCards();
         if (remainingSelected.length > 0) {
           checkActionAreas(remainingSelected[remainingSelected.length - 1]);
@@ -871,7 +899,6 @@ window.addEventListener('mousedown', (event) => {
         return;
       }
       
-      // Reset dragState if no action was performed
       dragState.sourceArea = undefined;
     }
     
@@ -928,9 +955,6 @@ window.addEventListener('contextmenu', (event) => {
 });
 
 window.addEventListener('mouseup', (event) => {
-  // Hide preview card
-  updatePreviewCard(null);
-
   // Hide all deck cards
   hideAllDeckCards();
 
@@ -977,7 +1001,6 @@ window.addEventListener('mouseup', (event) => {
     handCardArea.clearDragState();
     weaponCardArea.clearDragState();
     handCardArea.updateSlotIndicators();
-    weaponCardArea.updateSlotIndicators();
     
     // Notify action areas of drag end
     usePotionArea.handleDragEnd();
@@ -986,40 +1009,47 @@ window.addEventListener('mouseup', (event) => {
     fightBarehandedArea.handleDragEnd();
   } else if (clickedCard) {
     // If we have a clicked card but weren't dragging, handle selection
-    const isShiftKey = event.shiftKey;
+    const dx = event.clientX - initialClickPosition.x;
+    const dy = event.clientY - initialClickPosition.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    const worldDistance = distance * (viewSize / window.innerHeight);
     
-    // If the clicked card is already selected, just deselect it
-    if (clickedCard.isSelected) {
-      clickedCard.isSelected = false;
-      clickedCard.updateAppearance(false, false);
+    // Only handle selection if the mouse hasn't moved much
+    if (worldDistance < DRAG_THRESHOLD) {
+      const isShiftKey = event.shiftKey;
       
-      // After deselecting, check if there are other selected cards
-      const selectedCards = handCardArea.getSelectedCards();
-      if (selectedCards.length > 0) {
-        // Get the most recently selected card
-        const lastSelectedCard = selectedCards[selectedCards.length - 1];
-        // Check action areas for the last selected card
-        checkActionAreas(lastSelectedCard);
+      // If the clicked card is already selected, just deselect it
+      if (clickedCard.isSelected) {
+        clickedCard.isSelected = false;
+        clickedCard.updateAppearance(false, false);
+        
+        // After deselecting, check if there are other selected cards
+        const selectedCards = handCardArea.getSelectedCards();
+        if (selectedCards.length > 0) {
+          // Get the most recently selected card
+          const lastSelectedCard = selectedCards[selectedCards.length - 1];
+          // Check action areas for the last selected card
+          checkActionAreas(lastSelectedCard);
+        } else {
+          // No cards selected, hide all action areas
+          hideAllActionAreas();
+        }
       } else {
-        // No cards selected, hide all action areas
-        hideAllActionAreas();
+        // Deselect all other cards if shift key is not pressed
+        if (!isShiftKey) {
+          handCardArea.deselectAllCards();
+        }
+        
+        // Select the clicked card
+        clickedCard.isSelected = true;
+        clickedCard.updateAppearance(false, false);
+        
+        // Check action areas for the newly selected card
+        checkActionAreas(clickedCard);
       }
-    } else {
-      // Deselect all other cards if shift key is not pressed
-      if (!isShiftKey) {
-        handCardArea.deselectAllCards();
-      }
-      
-      // Select the clicked card
-      clickedCard.isSelected = true;
-      clickedCard.updateAppearance(false, false);
-      
-      // Check action areas for the newly selected card
-      checkActionAreas(clickedCard);
     }
+    clickedCard = null;
   }
-  
-  clickedCard = null;
 });
 
 // Handle window resize
@@ -1045,18 +1075,6 @@ function animate() {
   handCardArea.getCards().forEach(card => card.update());
   drawDeck.getCards().forEach(card => card.update());
   discardDeck.getCards().forEach(card => card.update());
-  
-  // Update preview card shader uniforms if visible
-  const material = previewCard.material as THREE.Material;
-  if (currentPreviewCard && 'uniforms' in material) {
-    const shaderMaterial = material as THREE.ShaderMaterial;
-    if (shaderMaterial.uniforms.time) {
-      shaderMaterial.uniforms.time.value = previewClock.getElapsedTime();
-    }
-    if (shaderMaterial.uniforms.cardId) {
-      shaderMaterial.uniforms.cardId.value = currentPreviewCard.cardId;
-    }
-  }
   
   renderer.render(scene, camera);
 }
@@ -1102,171 +1120,28 @@ function addCardsToDrawDeck(count: number) {
 // Initialize cards and decks
 initializeCards();
 
-// Preview card constants
-const PREVIEW_X = viewSize * aspectRatio - CARD_WIDTH/2 - 0.5; // Position from right edge
-const PREVIEW_Y = viewSize - CARD_HEIGHT/2 - 0.5; // Position from top edge
-
-// Create clock for preview animation
-const previewClock = new THREE.Clock();
-
-// Create preview card mesh (initially invisible)
-const previewCard = new THREE.Mesh(
-  new THREE.PlaneGeometry(CARD_WIDTH, CARD_HEIGHT),
-  new THREE.MeshBasicMaterial({ visible: false })
-);
-previewCard.position.set(PREVIEW_X, PREVIEW_Y, 2);
-scene.add(previewCard);
-
-// Track current preview card properties
-let currentPreviewCard: CardMesh | null = null;
-
-// Create preview text display
-const previewTextCanvas = document.createElement('canvas');
-previewTextCanvas.width = 256;
-previewTextCanvas.height = 64; // Reduced initial height
-const previewTextTexture = new THREE.CanvasTexture(previewTextCanvas);
-const previewTextMaterial = new THREE.MeshBasicMaterial({
-  map: previewTextTexture,
-  transparent: true,
-  depthTest: false,
-  visible: false
-});
-
-const previewText = new THREE.Mesh(
-  new THREE.PlaneGeometry(CARD_WIDTH, CARD_WIDTH * (64/256)), // Match canvas aspect ratio
-  previewTextMaterial
-);
-// Position the text closer to the card
-previewText.position.set(PREVIEW_X, PREVIEW_Y - CARD_HEIGHT/2 - 0.5, 2);
-scene.add(previewText);
-
-// Function to update preview text
-export function updatePreviewText(card: CardMesh | null) {
-  if (!card) {
-    previewTextMaterial.visible = false;
-    return;
-  }
-
-  const context = previewTextCanvas.getContext('2d')!;
-  context.clearRect(0, 0, previewTextCanvas.width, previewTextCanvas.height);
-
-  // Draw semi-transparent black background with rounded corners
-  const cornerRadius = 10;
-  context.fillStyle = 'rgba(0, 0, 0, 0.85)';
-  context.beginPath();
-  context.moveTo(cornerRadius, 0);
-  context.lineTo(previewTextCanvas.width - cornerRadius, 0);
-  context.quadraticCurveTo(previewTextCanvas.width, 0, previewTextCanvas.width, cornerRadius);
-  context.lineTo(previewTextCanvas.width, previewTextCanvas.height - cornerRadius);
-  context.quadraticCurveTo(previewTextCanvas.width, previewTextCanvas.height, previewTextCanvas.width - cornerRadius, previewTextCanvas.height);
-  context.lineTo(cornerRadius, previewTextCanvas.height);
-  context.quadraticCurveTo(0, previewTextCanvas.height, 0, previewTextCanvas.height - cornerRadius);
-  context.lineTo(0, cornerRadius);
-  context.quadraticCurveTo(0, 0, cornerRadius, 0);
-  context.fill();
-
-  // Set up text properties
-  context.fillStyle = 'white';
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  
-  // Get card info
-  const cardInfo = card.getCardInfo();
-  
-  // Draw card type
-  context.font = '20px Arial';
-  context.fillText(cardInfo.type, previewTextCanvas.width / 2, 20);
-  
-  // Draw effects with slightly smaller font
-  context.font = '16px Arial';
-  context.fillText(cardInfo.effects, previewTextCanvas.width / 2, 42);
-
-  // Find adjacent cards in the same area
-  let adjacentInfo = '';
-  const areas = [handCardArea, drawDeck.getCardArea(), discardDeck.getCardArea()];
-  for (const area of areas) {
-    const cards = area.getCards();
-    const cardIndex = cards.findIndex(c => c === card);
-    if (cardIndex !== -1) {
-      const leftCard = cardIndex > 0 ? cards[cardIndex - 1] : null;
-      const rightCard = cardIndex < cards.length - 1 ? cards[cardIndex + 1] : null;
-      
-      if (leftCard || rightCard) {
-        adjacentInfo = 'Adjacent: ';
-        if (leftCard) {
-          const leftInfo = leftCard.getCardInfo();
-          adjacentInfo += `← ${leftInfo.type}`;
-        }
-        if (leftCard && rightCard) {
-          adjacentInfo += ' | ';
-        }
-        if (rightCard) {
-          const rightInfo = rightCard.getCardInfo();
-          adjacentInfo += `${rightInfo.type} →`;
-        }
-      }
-      break;
-    }
-  }
-
-  // Increase canvas height if we have adjacent cards info
-  if (adjacentInfo) {
-    if (previewTextCanvas.height < 120) {
-      previewTextCanvas.height = 120;
-      previewText.geometry = new THREE.PlaneGeometry(CARD_WIDTH, CARD_WIDTH * (120/256));
-    }
-    context.font = '14px Arial';
-    context.fillText(adjacentInfo, previewTextCanvas.width / 2, 70);
-  }
-
-  // Draw stickers if present (now at a lower position if we have adjacent info)
-  if (cardInfo.stickers) {
-    const stickersY = adjacentInfo ? 95 : 70;
-    context.fillText(cardInfo.stickers, previewTextCanvas.width / 2, stickersY);
-  }
-  
-  // Update texture
-  previewTextTexture.needsUpdate = true;
-  previewTextMaterial.visible = true;
-}
-
-// Function to update preview card
-function updatePreviewCard(card: CardMesh | null) {
-  if (!card) {
-    (previewCard.material as THREE.MeshBasicMaterial).visible = false;
-    updatePreviewText(null);
-    currentPreviewCard = null;
-    return;
-  }
-  
-  // Create a face-up version of the card and clone it to ensure it's a MeshBasicMaterial
-  const previewMaterial = card.getFaceUpMaterial().clone() as THREE.MeshBasicMaterial;
-  previewMaterial.visible = true;
-  previewCard.material = previewMaterial;
-  
-  // Store reference to current preview card
-  currentPreviewCard = card;
-  
-  // Update the preview text
-  updatePreviewText(card);
-}
-
 // Function to discard all cards
 function discardAllCards() {
-  const cardsToDiscard = [...handCardArea.getCards()];
-  const numberOfCardsToDiscard = cardsToDiscard.length;
+  const cardsToMove = [...handCardArea.getCards()];
+  const numberOfCardsToMove = cardsToMove.length;
 
-  console.log(`Discarding all ${numberOfCardsToDiscard} cards`);
+  console.log(`Moving all ${numberOfCardsToMove} cards to ${previousRoomWasSkipped ? 'discard pile' : 'bottom of draw deck'}`);
 
-  cardsToDiscard.forEach(card => {
+  cardsToMove.forEach(card => {
     handCardArea.removeCard(card);
     card.position.z = 1;
-    discardDeck.addCard(card);
+    if (previousRoomWasSkipped) {
+      // If previous room was skipped, discard the cards
+      discardDeck.addCard(card);
+    } else {
+      // If skipping first time, move cards to bottom of draw deck
+      drawDeck.addCardToBottom(card);
+    }
   });
 
   // Draw the same number of cards from the draw deck if available
   const drawDeckCards = drawDeck.getCards();
-  const cardsToDrawCount = Math.min(numberOfCardsToDiscard, drawDeckCards.length, 4);
+  const cardsToDrawCount = Math.min(numberOfCardsToMove, drawDeckCards.length, 4);
 
   console.log(`Drawing ${cardsToDrawCount} new cards`);
 
@@ -1313,25 +1188,25 @@ function updateCardAppearance(card: CardMesh, isDragging: boolean = false, isHov
 
 // Function to update player health with limits
 function updatePlayerHealth(change: number) {
-    const newHealth = Math.min(20, Math.max(0, playerHealth + change));
-    playerHealth = newHealth;
-    healthLabel.setText(`Health: ${playerHealth}`);
+  const newHealth = Math.min(20, Math.max(0, playerHealth + change));
+  playerHealth = newHealth;
+  healthLabel.setText(`Health: ${playerHealth}`);
+  
+  if (playerHealth === 0) {
+    gameOverLabel.show();
+    // Disable all interactions when game is over
+    handCardArea.setVisible(false);
+    weaponCardArea.setVisible(false);
+    drawDeck.getCardArea().setVisible(false);
+    discardDeck.getCardArea().setVisible(false);
     
-    if (playerHealth === 0) {
-        gameOverLabel.show();
-        // Disable all interactions when game is over
-        handCardArea.setVisible(false);
-        weaponCardArea.setVisible(false);
-        drawDeck.getCardArea().setVisible(false);
-        discardDeck.getCardArea().setVisible(false);
-        
-        // Hide gameplay buttons but keep New Seed and Reset buttons
-        buttons.forEach(button => {
-            if (button !== randomizeButton && button !== resetButton) {
-                button.visible = false;
-            }
-        });
-    }
+    // Hide gameplay buttons but keep New Seed and Reset buttons
+    buttons.forEach(button => {
+      if (button !== randomizeButton && button !== resetButton) {
+        button.visible = false;
+      }
+    });
+  }
 }
 
 // Function to update action area visibility based on a card
@@ -1340,6 +1215,7 @@ export function updateActionAreaVisibility(selectedCard: CardMesh | null) {
   fightWithWeaponArea.setVisible(false);
   equipWeaponArea.setVisible(false);
   usePotionArea.setVisible(false);
+  fightBarehandedArea.setVisible(false);
 
   if (!selectedCard) return;
 
@@ -1376,7 +1252,6 @@ function hideAllActionAreas() {
 // Function to check and update action areas for a card
 function checkActionAreas(card: CardMesh) {
   const isInHandArea = handCardArea.getCards().includes(card);
-  const isInWeaponArea = weaponCardArea.getCards().includes(card);
   
   // Hide all action areas first
   hideAllActionAreas();

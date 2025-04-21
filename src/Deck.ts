@@ -153,6 +153,22 @@ export class Deck {
         this.updateDeckMaterial();
     }
 
+    public addCardToBottom(card: CardMesh): void {
+        // For Zodiac deck variant, make cards face up when added
+        if (this.variant === 'small' && card.suit === 'zodiac') {
+            card.isFaceDown = false;
+        }
+        // Get current cards
+        const currentCards = [...this.cardArea.getCards()];
+        // Remove all cards
+        currentCards.forEach(c => this.cardArea.removeCard(c));
+        // Add new card first (it will be at the bottom)
+        this.cardArea.addCard(card);
+        // Add all other cards back
+        currentCards.forEach(c => this.cardArea.addCard(c));
+        this.updateDeckMaterial();
+    }
+
     public removeCard(card: CardMesh): void {
         this.cardArea.removeCard(card);
         this.updateDeckMaterial();
