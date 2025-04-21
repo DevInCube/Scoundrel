@@ -22,22 +22,19 @@ void main() {
 
 // --- Fragment Shader (Combined Effects) ---
 export const fragmentShader = `
-uniform sampler2D baseTexture;
-uniform sampler2D stickerTexture;
-uniform bool hasStickerTexture;
+uniform sampler2D cardTexture;
 uniform float time;
+uniform bool isHovered;
+uniform bool isSelected;
+uniform bool isDragging;
+uniform bool isFaceDown;
 uniform bool isNegative;
-uniform bool isCorrupted;
 uniform bool isFoiled;
+uniform bool isCorrupted;
 uniform bool isCharged;
-uniform bool isDisabled;
-uniform int effectOrder[4]; // 0 = none, 1 = negative, 2 = corrupted, 3 = foiled, 4 = charged
-uniform float cardId; // Add cardId uniform
+uniform vec2 resolution;
 
 varying vec2 vUv;
-varying vec3 vNormal;
-varying vec3 vViewPosition;
-varying float vTiltAngle; // From vertex shader
 
 // --- Utility Functions (Consolidated) ---
 float random(vec2 st) {
@@ -321,7 +318,7 @@ vec4 applyDisabledEffect(vec4 color, vec2 uv) {
 
 void main() {
     vec2 uv = vUv;
-    vec4 color = texture2D(baseTexture, uv);
+    vec4 color = texture2D(cardTexture, uv);
     
     // Apply effects in order
     for(int i = 0; i < 4; i++) {
@@ -339,12 +336,6 @@ void main() {
     // Always apply disabled effect last if enabled
     if(isDisabled) {
         color = applyDisabledEffect(color, uv);
-    }
-    
-    // After all effects are applied, composite the sticker texture on top if it exists
-    if (hasStickerTexture) {
-        vec4 stickerColor = texture2D(stickerTexture, uv);
-        color = vec4(mix(color.rgb, stickerColor.rgb, stickerColor.a), max(color.a, stickerColor.a));
     }
     
     gl_FragColor = color;

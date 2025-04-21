@@ -545,14 +545,7 @@ function shuffleCards() {
 
 // Helper function to check if drawn card should be face down
 function shouldDrawFaceDown(): boolean {
-  const hasDrawFaceDownSticker = handCardArea.getCards().some(card => 
-    card.stickers?.some(sticker => sticker.type === 'drawFaceDownRandom')
-  );
-  
-  if (hasDrawFaceDownSticker) {
-    return SeedUtils.seededRandom() < 0.2; // 20% chance (1 in 5)
-  }
-  return false;
+    return false;  // No more sticker-based face down logic
 }
 
 // Function to draw a card from draw deck to hand area with face down check

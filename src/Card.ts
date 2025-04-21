@@ -696,34 +696,21 @@ export class Card extends THREE.Mesh {
     );
   }
 
-  public getCardInfo(): { type: string; effects: string; stickers?: string } {
-    let type = '';
+  public getCardInfo(): { type: string; effects: string } {
+    let type = `${this.number} of ${this.suit}`;
     let effects = '';
-    let stickers = '';
-
-    // Determine card type
-    if (this.suit === 'arcana') {
-        type = `Major Arcana ${this.number}`;
-    } else if (this.suit === 'zodiac') {
-        type = `Zodiac ${this.number}`;
-    } else {
-        type = `${this.number} of ${this.suit.charAt(0).toUpperCase() + this.suit.slice(1)}`;
+    
+    if (this.isNegative) effects += 'Negative, ';
+    if (this.isFoiled) effects += 'Foiled, ';
+    if (this.isCorrupted) effects += 'Corrupted, ';
+    if (this.isCharged) effects += 'Charged, ';
+    
+    // Remove trailing comma and space if effects exist
+    if (effects.length > 0) {
+        effects = effects.slice(0, -2);
     }
-
-    // Build effects string
-    const effectsArray: string[] = [];
-    if (this.isNegative) effectsArray.push('Negative');
-    if (this.isFoiled) effectsArray.push('Foiled');
-    if (this.isCorrupted) effectsArray.push('Corrupted');
-    if (this.isCharged) effectsArray.push('Charged');
-    effects = effectsArray.join(', ') || 'No effects';
-
-    // Build stickers string if present
-    if (this.stickers && this.stickers.length > 0) {
-      stickers = this.stickers.map(s => s.type).join(', ');
-    }
-
-    return { type, effects, stickers };
+    
+    return { type, effects };
   }
 
   public update() {
