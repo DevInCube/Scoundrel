@@ -16,7 +16,7 @@ import { CardActionArea } from './CardActionArea';
 
 // Create seed display
 const seedDisplay = new Label({
-  position: { top: '15%', left: '50%' },  // Position higher above hand area
+  position: { top: '12%', left: '50%' },  // Moved higher to align with buttons
   style: {
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     color: 'white',
@@ -644,7 +644,7 @@ const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGH
   SeedUtils.randomizeSeed();
   initializeCards();
 });
-randomizeButton.setPosition(-1.5, 5); // Position higher under seed label
+randomizeButton.setPosition(-2.5, 5); // Moved further left
 scene.add(randomizeButton);
 
 // Create reset game button
@@ -675,7 +675,7 @@ const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9
   // Re-initialize with same seed
   initializeCards();
 });
-resetButton.setPosition(1.5, 5); // Position higher next to new seed button
+resetButton.setPosition(2.5, 5); // Moved further right
 scene.add(resetButton);
 
 // Create buttons array for tracking

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Suit, SUIT_COLORS, MAJOR_ARCANA_NAMES, ZODIAC_NAMES } from './CardConstants';
 import { CardBack } from './CardBack';
-import { vertexShader as uberVertexShader, fragmentShader as uberFragmentShader } from '../shaders/uberCardEffect';
 import { SeedUtils } from './SeedUtils';
 
 export class Card extends THREE.Mesh {
@@ -12,17 +11,11 @@ export class Card extends THREE.Mesh {
   public number: string;
   public suit: Suit;
   public isFaceDown: boolean = false;
-  public isNegative: boolean = false;
-  public isFoiled: boolean = false;
-  public isCorrupted: boolean = false;
-  public isCharged: boolean = false;
   public isDisabled: boolean = false;
-  public effectOrder: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
   public cardId: number;
   public stickers: Array<{ type: string }> = [];
   private static materialCache = new Map<string, THREE.Material>();
   private initialMaterial: THREE.Material;
-  private uniforms: { [key: string]: THREE.IUniform };
   private static clock = new THREE.Clock();
   private isHovered: boolean = false;
   private isDragging: boolean = false;
@@ -37,15 +30,10 @@ export class Card extends THREE.Mesh {
     width: number,
     height: number,
     isFaceDown: boolean = false,
-    isNegative: boolean = false,
-    isFoiled: boolean = false,
-    isCorrupted: boolean = false,
-    isCharged: boolean = false,
-    effectOrder?: ('negative' | 'foiled' | 'corrupted' | 'charged')[],
     isDisabled: boolean = false
   ) {
     const geometry = new THREE.PlaneGeometry(width, height);
-    const material = Card.getMaterial(number, false, false, suit, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, [], isDisabled);
+    const material = Card.getMaterial(number, false, false, suit, isFaceDown, isDisabled);
     
     super(geometry, material);
     
@@ -53,31 +41,10 @@ export class Card extends THREE.Mesh {
     
     this.initialMaterial = material;
     this.isFaceDown = isFaceDown;
-    this.isNegative = isNegative;
-    this.isFoiled = isFoiled;
-    this.isCorrupted = isCorrupted;
-    this.isCharged = isCharged;
     this.isDisabled = isDisabled;
     this.number = number;
     this.suit = suit;
-    
-    this.effectOrder = effectOrder || this.getDefaultEffectOrder();
-    
-    this.uniforms = {
-      baseTexture: { value: null },
-      time: { value: 0.0 },
-      cardId: { value: 0.0 }
-    };
 
-    this.updateAppearance();
-  }
-
-  private getDefaultEffectOrder(): ('negative' | 'foiled' | 'corrupted' | 'charged')[] {
-    return ['negative', 'foiled', 'corrupted', 'charged'];
-  }
-
-  public setEffectOrder(effectOrder: ('negative' | 'foiled' | 'corrupted' | 'charged')[]) {
-    this.effectOrder = effectOrder;
     this.updateAppearance();
   }
 
@@ -91,22 +58,17 @@ export class Card extends THREE.Mesh {
     isDragging: boolean, 
     suit: Suit, 
     isFaceDown: boolean,
-    isNegative: boolean,
-    isFoiled: boolean,
-    isCorrupted: boolean,
-    isCharged: boolean,
-    _stickers: any[] = [],
     isDisabled: boolean = false
   ): THREE.Material {
     if (isFaceDown) {
-      return CardBack.getMaterial('default', suit === 'arcana', suit === 'zodiac', suit === 'pack');
+      return CardBack.getMaterial('default');
     }
 
-    const key = `${value}-${suit}-${isSelected}-${isDragging}-${isFaceDown}-${isNegative}-${isFoiled}-${isCorrupted}-${isCharged}-${isDisabled}`;
+    const key = `${value}-${suit}-${isSelected}-${isDragging}-${isFaceDown}-${isDisabled}`;
     let material = Card.materialCache.get(key);
     
     if (!material) {
-      material = Card.createMaterial(value, isSelected, isDragging, suit, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, [], isDisabled);
+      material = Card.createMaterial(value, isSelected, isDragging, suit, isFaceDown, isDisabled);
       Card.materialCache.set(key, material);
     }
     
@@ -119,11 +81,6 @@ export class Card extends THREE.Mesh {
     isDragging: boolean = false, 
     suit: Suit, 
     isFaceDown: boolean,
-    isNegative: boolean,
-    isFoiled: boolean,
-    isCorrupted: boolean,
-    isCharged: boolean,
-    _stickers: any[] = [],
     isDisabled: boolean = false
   ): THREE.Material {
     const canvas = document.createElement('canvas');
@@ -311,92 +268,18 @@ export class Card extends THREE.Mesh {
       }
     }
 
-    // Create base texture
+    // Create texture from canvas
     const texture = new THREE.CanvasTexture(canvas);
-
-    // Start the clock if needed
-    if (!Card.clock.running) {
-      Card.clock.start();
-    }
-
-    // Check if any effect is active
-    const needsUberShader = isNegative || isCorrupted || isFoiled || isCharged;
-
-    if (needsUberShader) {
-      // Convert effect order to shader uniform format
-      const effectOrder = new Int32Array(4).fill(0);
-      
-      // Map active effects to their shader values
-      const effectValues = {
-        negative: isNegative ? 1 : 0,
-        corrupted: isCorrupted ? 2 : 0,
-        foiled: isFoiled ? 3 : 0,
-        charged: isCharged ? 4 : 0
-      };
-      
-      // Fill the effect order array based on active effects
-      let effectIndex = 0;
-      if (isNegative) {
-        effectOrder[effectIndex++] = 1;
-      }
-      if (isCorrupted) {
-        effectOrder[effectIndex++] = 2;
-      }
-      if (isFoiled) {
-        effectOrder[effectIndex++] = 3;
-      }
-      if (isCharged) {
-        effectOrder[effectIndex++] = 4;
-      }
-
-      const uberShader = new THREE.ShaderMaterial({
-        uniforms: {
-          baseTexture: { value: texture },
-          time: { value: Card.clock.getElapsedTime() },
-          isNegative: { value: isNegative },
-          isCorrupted: { value: isCorrupted },
-          isFoiled: { value: isFoiled },
-          isCharged: { value: isCharged },
-          isDisabled: { value: isDisabled },
-          cardId: { value: 0.0 },
-          effectOrder: { value: effectOrder }
-        },
-        vertexShader: uberVertexShader,
-        fragmentShader: uberFragmentShader,
-        transparent: true,
-        side: THREE.DoubleSide,
-        depthTest: false
-      });
-      uberShader.needsUpdate = true;
-      return uberShader;
-    }
-
-    // If no effects, return basic material with texture
-    const basicMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        baseTexture: { value: texture }
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform sampler2D baseTexture;
-        varying vec2 vUv;
-        void main() {
-          vec4 baseColor = texture2D(baseTexture, vUv);
-          gl_FragColor = baseColor;
-        }
-      `,
+    
+    // Create basic material with texture
+    const material = new THREE.MeshBasicMaterial({
+      map: texture,
       transparent: true,
       side: THREE.DoubleSide,
       depthTest: false
     });
-    basicMaterial.needsUpdate = true;
-    return basicMaterial;
+
+    return material;
   }
 
   public static drawSuitSymbol(context: CanvasRenderingContext2D, suit: Suit, centerX: number, centerY: number, size: number) {
@@ -539,47 +422,20 @@ export class Card extends THREE.Mesh {
     context.closePath();
   }
 
-  private updateEffectOrder(): void {
-    // Get all current active effects in the desired order
-    const activeEffects: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
-    
-    // Add effects in priority order
-    // Negative should be first as it's a base effect
-    if (this.isNegative) activeEffects.push('negative');
-    // Corrupted should be second as it's a major transformation
-    if (this.isCorrupted) activeEffects.push('corrupted');
-    // Charged should be third as it's an energy overlay
-    if (this.isCharged) activeEffects.push('charged');
-    // Foiled should be last as it's a visual overlay
-    if (this.isFoiled) activeEffects.push('foiled');
-    
-    // Update effect order
-    this.effectOrder = activeEffects;
-  }
-
   public updateAppearance(isDragging: boolean = false, isHovered: boolean = false): void {
-    // Always update material to ensure shader state is current
+    // Update material to ensure state is current
     const newMaterial = Card.getMaterial(
       this.number,
       this.isSelected,
       isDragging,
       this.suit,
       this.isFaceDown,
-      this.isNegative,
-      this.isFoiled,
-      this.isCorrupted,
-      this.isCharged,
-      [],
       this.isDisabled
     );
 
     // Only update material if it's different
     if (this.material !== newMaterial) {
       this.material = newMaterial;
-      if (this.material instanceof THREE.ShaderMaterial) {
-        this.uniforms = (this.material as THREE.ShaderMaterial).uniforms;
-        this.material.needsUpdate = true;
-      }
     }
 
     // Update hover and drag states and start time if either state changed
@@ -610,38 +466,6 @@ export class Card extends THREE.Mesh {
   public flipCard(): void {
     this.isFaceDown = !this.isFaceDown;
     this.updateAppearance();
-  }
-
-  public setNegative(negative: boolean): void {
-    if (this.isNegative !== negative) {
-      this.isNegative = negative;
-      this.updateEffectOrder();
-      this.updateAppearance();
-    }
-  }
-
-  public setFoiled(foiled: boolean): void {
-    if (this.isFoiled !== foiled) {
-      this.isFoiled = foiled;
-      this.updateEffectOrder();
-      this.updateAppearance();
-    }
-  }
-
-  public setCorrupted(corrupted: boolean): void {
-    if (this.isCorrupted !== corrupted) {
-      this.isCorrupted = corrupted;
-      this.updateEffectOrder();
-      this.updateAppearance();
-    }
-  }
-
-  public setCharged(charged: boolean): void {
-    if (this.isCharged !== charged) {
-      this.isCharged = charged;
-      this.updateEffectOrder();
-      this.updateAppearance();
-    }
   }
 
   public setDisabled(disabled: boolean): void {
@@ -687,77 +511,16 @@ export class Card extends THREE.Mesh {
       false,
       this.suit,
       false,
-      this.isNegative,
-      this.isFoiled,
-      this.isCorrupted,
-      this.isCharged,
-      [],
       this.isDisabled
     );
   }
 
   public getCardInfo(): { type: string; effects: string } {
     let type = `${this.number} of ${this.suit}`;
-    let effects = '';
-    
-    if (this.isNegative) effects += 'Negative, ';
-    if (this.isFoiled) effects += 'Foiled, ';
-    if (this.isCorrupted) effects += 'Corrupted, ';
-    if (this.isCharged) effects += 'Charged, ';
-    
-    // Remove trailing comma and space if effects exist
-    if (effects.length > 0) {
-        effects = effects.slice(0, -2);
-    }
-    
-    return { type, effects };
+    return { type, effects: '' };
   }
 
   public update() {
-    // Update shader uniforms if card has ANY shader effect
-    if (!this.isFaceDown && this.material instanceof THREE.ShaderMaterial) {
-      // Check if it's the uber shader
-      const isUberShader = (this.material as THREE.ShaderMaterial).fragmentShader === uberFragmentShader;
-
-      if (isUberShader) {
-          // Make sure THREE.js knows this material needs to be updated
-          (this.material as THREE.ShaderMaterial).needsUpdate = true;
-          
-          // Ensure we have the correct uniform references
-          this.uniforms = (this.material as THREE.ShaderMaterial).uniforms;
-          
-          // Update the time uniform
-          if (this.uniforms && this.uniforms.time) {
-            this.uniforms.time.value = Card.clock.getElapsedTime();
-          }
-
-          // Update cardId uniform
-          if (this.uniforms && this.uniforms.cardId) {
-            this.uniforms.cardId.value = this.cardId;
-          }
-          
-          // Update boolean flags and effect order
-          if (this.uniforms.isNegative) this.uniforms.isNegative.value = this.isNegative;
-          if (this.uniforms.isCorrupted) this.uniforms.isCorrupted.value = this.isCorrupted;
-          if (this.uniforms.isFoiled) this.uniforms.isFoiled.value = this.isFoiled;
-          if (this.uniforms.isCharged) this.uniforms.isCharged.value = this.isCharged;
-
-          // Update effect order
-          if (this.uniforms.effectOrder) {
-            const effectOrder = new Int32Array(4).fill(0);
-            this.effectOrder.forEach((effect: ('negative' | 'foiled' | 'corrupted' | 'charged'), index: number) => {
-              switch (effect) {
-                case 'negative': effectOrder[index] = 1; break;
-                case 'corrupted': effectOrder[index] = 2; break;
-                case 'foiled': effectOrder[index] = 3; break;
-                case 'charged': effectOrder[index] = 4; break;
-              }
-            });
-            this.uniforms.effectOrder.value = effectOrder;
-          }
-      }
-    }
-
     // Update floating animation for both hover and drag states
     if (this.isHovered || this.isDragging) {
       const time = Card.clock.getElapsedTime() - this.floatStartTime;
