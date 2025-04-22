@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Suit, SUIT_COLORS, MAJOR_ARCANA_NAMES, ZODIAC_NAMES } from './CardConstants';
+import { Suit, SUIT_COLORS } from './CardConstants';
 import { CardBack } from './CardBack';
 import { SeedUtils } from './SeedUtils';
 
@@ -91,12 +91,8 @@ export class Card extends THREE.Mesh {
     // Clear canvas with transparency
     context.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Set background color based on card type
-    if (suit === 'zodiac') {
-      context.fillStyle = '#000066'; // Darker blue for zodiac cards
-    } else {
-      context.fillStyle = suit === 'arcana' ? '#C0C0C0' : 'white';
-    }
+    // Draw card background
+    context.fillStyle = 'white';
 
     // Draw rounded rectangle for card background
     const cornerRadius = 20;
@@ -124,51 +120,8 @@ export class Card extends THREE.Mesh {
     
     context.fillStyle = SUIT_COLORS[suit];
 
-    if (suit === 'zodiac') {
-      // Draw 8-pointed star for zodiac cards
-      const starSize = size * 2;
-      Card.drawZodiacStar(context, centerX, centerY, starSize);
-      context.fill();
-
-      // Draw rank number in center with outline
-      context.font = 'bold 100px Arial';
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      context.strokeStyle = 'black';
-      context.lineWidth = 8;
-      context.strokeText(value, centerX, centerY);
-      context.fillStyle = SUIT_COLORS[suit];
-      context.fillText(value, centerX, centerY);
-
-      // Draw zodiac name
-      const zodiacName = ZODIAC_NAMES[value] || '';
-      context.font = 'bold 30px Arial';
-      context.fillText(zodiacName, centerX, centerY + 80);
-
-      // Draw rank stars in corners
-      const cornerSize = size / 3;
-      const rankValue = parseInt(value);
-      const starSpacing = cornerSize * 1.2;
-      
-      // Top left corner - vertical line of small stars
-      const topStartY = 35;
-      for (let i = 0; i < rankValue; i++) {
-        Card.drawZodiacStar(context, 25, topStartY + i * starSpacing, cornerSize / 2);
-        context.fill();
-      }
-
-      // Bottom right corner (180 degree rotation)
-      context.save();
-      context.translate(canvas.width - 25, canvas.height - 35);
-      context.rotate(Math.PI);
-      for (let i = 0; i < rankValue; i++) {
-        Card.drawZodiacStar(context, 0, i * starSpacing, cornerSize / 2);
-        context.fill();
-      }
-      context.restore();
-    } else {
-      // Draw center symbol - empty rectangle for face cards, suit symbol for others
-      if (Card.isFaceCard(value)) {
+    // Draw center symbol - empty rectangle for face cards, suit symbol for others
+    if (Card.isFaceCard(value)) {
         // Draw empty rectangle for face cards
         const padding = 50;
         const rectWidth = canvas.width - (padding * 2);
@@ -176,10 +129,10 @@ export class Card extends THREE.Mesh {
         context.strokeStyle = SUIT_COLORS[suit];
         context.lineWidth = 6;
         context.strokeRect(
-          padding,
-          padding,
-          rectWidth,
-          rectHeight
+            padding,
+            padding,
+            rectWidth,
+            rectHeight
         );
 
         // Draw suit symbol inside rectangle
@@ -200,7 +153,7 @@ export class Card extends THREE.Mesh {
         // Draw white text
         context.fillStyle = 'white';
         context.fillText(value, centerX, centerY);
-      } else {
+    } else {
         // Draw larger suit symbol for number cards
         const largeSize = size * 2;
         Card.drawSuitSymbol(context, suit, centerX, centerY, largeSize);
@@ -219,64 +172,39 @@ export class Card extends THREE.Mesh {
         // Draw white text
         context.fillStyle = 'white';
         context.fillText(value, centerX, centerY);
-      }
-
-      // Draw small symbols and numbers in corners
-      context.fillStyle = SUIT_COLORS[suit];
-      if (suit !== 'arcana') {
-        Card.drawSmallSymbol(context, 25, 65, size / 4, suit);
-        context.fill();
-
-        context.font = 'bold 40px Arial';
-        context.textAlign = 'center';
-        context.textBaseline = 'middle';
-        context.fillStyle = SUIT_COLORS[suit];
-        
-        // Top number
-        context.fillText(value, 25, 35);
-
-        // Bottom number and symbol (180 degree rotation)
-        context.save();
-        context.translate(canvas.width - 25, canvas.height - 35);
-        context.rotate(Math.PI);
-        context.fillText(value, 0, 0);
-        Card.drawSmallSymbol(context, 0, 25, size / 4, suit);
-        context.fill();
-        context.restore();
-      } else if (suit === 'arcana') {
-        // For Major Arcana, draw rank in horizontal middle at top and bottom
-        context.textAlign = 'center';
-        context.textBaseline = 'middle';
-        context.fillStyle = SUIT_COLORS[suit];
-        
-        // Top rank and name
-        context.font = 'bold 40px Arial';
-        context.fillText(value, centerX, 35);
-        context.font = 'bold 25px Arial Narrow, Arial Condensed, Arial';
-        const name = MAJOR_ARCANA_NAMES[value] || '';
-        context.fillText(name, centerX, 65);
-
-        // Bottom rank and name (180 degree rotation)
-        context.save();
-        context.translate(centerX, canvas.height - 35);
-        context.rotate(Math.PI);
-        context.font = 'bold 25px Arial Narrow, Arial Condensed, Arial';
-        context.fillText(name, 0, 30);  // Draw name first, 30 pixels above the rank
-        context.font = 'bold 40px Arial';
-        context.fillText(value, 0, 0);  // Draw rank second
-        context.restore();
-      }
     }
+
+    // Draw small symbols and numbers in corners
+    context.fillStyle = SUIT_COLORS[suit];
+    Card.drawSmallSymbol(context, 25, 65, size / 4, suit);
+    context.fill();
+
+    context.font = 'bold 40px Arial';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = SUIT_COLORS[suit];
+    
+    // Top number
+    context.fillText(value, 25, 35);
+
+    // Bottom number and symbol (180 degree rotation)
+    context.save();
+    context.translate(canvas.width - 25, canvas.height - 35);
+    context.rotate(Math.PI);
+    context.fillText(value, 0, 0);
+    Card.drawSmallSymbol(context, 0, 25, size / 4, suit);
+    context.fill();
+    context.restore();
 
     // Create texture from canvas
     const texture = new THREE.CanvasTexture(canvas);
     
     // Create basic material with texture
     const material = new THREE.MeshBasicMaterial({
-      map: texture,
-      transparent: true,
-      side: THREE.DoubleSide,
-      depthTest: false
+        map: texture,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthTest: false
     });
 
     return material;
@@ -284,24 +212,18 @@ export class Card extends THREE.Mesh {
 
   public static drawSuitSymbol(context: CanvasRenderingContext2D, suit: Suit, centerX: number, centerY: number, size: number) {
     switch (suit) {
-      case 'diamonds':
-        Card.drawDiamond(context, centerX, centerY, size);
-        break;
-      case 'hearts':
-        Card.drawHeart(context, centerX, centerY, size);
-        break;
-      case 'clubs':
-        Card.drawClub(context, centerX, centerY, size);
-        break;
-      case 'spades':
-        Card.drawSpade(context, centerX, centerY, size);
-        break;
-      case 'arcana':
-        Card.drawCircle(context, centerX, centerY, size);
-        break;
-      case 'zodiac':
-        Card.drawZodiacStar(context, centerX, centerY, size);
-        break;
+        case 'diamonds':
+            Card.drawDiamond(context, centerX, centerY, size);
+            break;
+        case 'hearts':
+            Card.drawHeart(context, centerX, centerY, size);
+            break;
+        case 'clubs':
+            Card.drawClub(context, centerX, centerY, size);
+            break;
+        case 'spades':
+            Card.drawSpade(context, centerX, centerY, size);
+            break;
     }
   }
 
@@ -398,27 +320,6 @@ export class Card extends THREE.Mesh {
   private static drawCircle(context: CanvasRenderingContext2D, centerX: number, centerY: number, size: number) {
     context.beginPath();
     context.arc(centerX, centerY, size * 0.8, 0, Math.PI * 2);
-    context.closePath();
-  }
-
-  // Add new method for drawing zodiac star
-  private static drawZodiacStar(context: CanvasRenderingContext2D, centerX: number, centerY: number, size: number) {
-    const outerRadius = size;
-    const innerRadius = outerRadius * 0.4;
-    const points = 8;
-
-    context.beginPath();
-    for (let i = 0; i < points * 2; i++) {
-      const radius = i % 2 === 0 ? outerRadius : innerRadius;
-      const angle = (i * Math.PI) / points;
-      const x = centerX + radius * Math.cos(angle);
-      const y = centerY + radius * Math.sin(angle);
-      if (i === 0) {
-        context.moveTo(x, y);
-      } else {
-        context.lineTo(x, y);
-      }
-    }
     context.closePath();
   }
 
@@ -524,6 +425,63 @@ export class Card extends THREE.Mesh {
       this.material.dispose();
     } else if (Array.isArray(this.material)) {
       this.material.forEach(m => m.dispose());
+    }
+  }
+
+  private drawCardFace(context: CanvasRenderingContext2D): void {
+    const { suit, value } = this;
+    const { width, height } = context.canvas;
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    // Clear the canvas
+    context.clearRect(0, 0, width, height);
+
+    // Draw card background
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, width, height);
+
+    // Set text properties
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = SUIT_COLORS[suit];
+
+    // Draw rank in corners
+    const cornerSize = 30;
+    context.font = `${cornerSize}px Arial`;
+    context.fillText(value, 25, 25);
+    context.fillText(value, width - 25, height - 25);
+
+    // Draw suit symbol in corners
+    const suitSize = cornerSize * 0.8;
+    this.drawSuitSymbol(context, 25, 60, suitSize);
+    this.drawSuitSymbol(context, width - 25, height - 60, suitSize);
+
+    // Draw center pip
+    const centerSize = 100;
+    this.drawSuitSymbol(context, centerX, centerY, centerSize);
+  }
+
+  private drawSuitSymbol(context: CanvasRenderingContext2D, centerX: number, centerY: number, size: number) {
+    const { suit } = this;
+    
+    context.fillStyle = SUIT_COLORS[suit];
+    context.strokeStyle = SUIT_COLORS[suit];
+    context.lineWidth = 2;
+
+    switch (suit) {
+        case 'hearts':
+            this.drawHeart(context, centerX, centerY, size);
+            break;
+        case 'diamonds':
+            this.drawDiamond(context, centerX, centerY, size);
+            break;
+        case 'clubs':
+            this.drawClub(context, centerX, centerY, size);
+            break;
+        case 'spades':
+            this.drawSpade(context, centerX, centerY, size);
+            break;
     }
   }
 } 

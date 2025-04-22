@@ -16,6 +16,7 @@ export class Deck {
     private variant: DeckVariant;
     private nameLabel: Label | null = null;
     private debugButton: Button | null = null;
+    private cards: CardMesh[] = [];
 
     constructor(
         scene: THREE.Scene,
@@ -145,41 +146,29 @@ export class Deck {
     }
 
     public addCard(card: CardMesh): void {
-        // For Zodiac deck variant, make cards face up when added
-        if (this.variant === 'small' && card.suit === 'zodiac') {
-            card.isFaceDown = false;
-        }
+        this.cards.push(card);
         this.cardArea.addCard(card);
         this.updateDeckMaterial();
     }
 
     public addCardToBottom(card: CardMesh): void {
-        // For Zodiac deck variant, make cards face up when added
-        if (this.variant === 'small' && card.suit === 'zodiac') {
-            card.isFaceDown = false;
-        }
-        // Get current cards
-        const currentCards = [...this.cardArea.getCards()];
-        // Remove all cards
-        currentCards.forEach(c => this.cardArea.removeCard(c));
-        // Add new card first (it will be at the bottom)
+        this.cards.push(card);
         this.cardArea.addCard(card);
-        // Add all other cards back
-        currentCards.forEach(c => this.cardArea.addCard(c));
         this.updateDeckMaterial();
     }
 
     public removeCard(card: CardMesh): void {
+        this.cards = this.cards.filter(c => c !== card);
         this.cardArea.removeCard(card);
         this.updateDeckMaterial();
     }
 
     public getCards(): CardMesh[] {
-        return this.cardArea.getCards();
+        return this.cards;
     }
 
     public getCount(): number {
-        return this.cardArea.getCount();
+        return this.cards.length;
     }
 
     public toggleShowCards(): void {
@@ -195,6 +184,7 @@ export class Deck {
     }
 
     public clear(): void {
+        this.cards = [];
         this.cardArea.clear();
         this.updateDeckMaterial();
     }
@@ -227,31 +217,26 @@ export class Deck {
 
             // Draw card back pattern in center if there are cards
             if (cardCount > 0) {
-                const cards = this.getCards();
-                const topCard = cards[cardCount - 1];
-                if (topCard) {
-                    const isArcana = topCard.suit === 'arcana';
-                    const isZodiac = topCard.suit === 'zodiac';
-                    const isPack = topCard.suit === 'pack';
-                    const cardBackMaterial = CardBack.getMaterial('default', isArcana, isZodiac, isPack) as THREE.MeshBasicMaterial;
-                    const cardBackTexture = cardBackMaterial.map;
+                const topCard = this.cards[cardCount - 1];
+                const isPack = topCard.suit === 'pack';
+                const cardBackMaterial = CardBack.getMaterial('default', isPack) as THREE.MeshBasicMaterial;
+                const cardBackTexture = cardBackMaterial.map;
+                
+                if (cardBackTexture) {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = canvas.width;
+                    tempCanvas.height = canvas.height;
+                    const tempContext = tempCanvas.getContext('2d')!;
                     
-                    if (cardBackTexture) {
-                        const tempCanvas = document.createElement('canvas');
-                        tempCanvas.width = canvas.width;
-                        tempCanvas.height = canvas.height;
-                        const tempContext = tempCanvas.getContext('2d')!;
-                        
-                        // Draw the full card back
-                        const image = cardBackTexture.image;
-                        tempContext.globalAlpha = 0.7; // Make card slightly transparent to blend with background
-                        tempContext.drawImage(
-                            image,
-                            0, 0,
-                            canvas.width, canvas.height
-                        );
-                        context.drawImage(tempCanvas, 0, 0);
-                    }
+                    // Draw the full card back
+                    const image = cardBackTexture.image;
+                    tempContext.globalAlpha = 0.7; // Make card slightly transparent to blend with background
+                    tempContext.drawImage(
+                        image,
+                        0, 0,
+                        canvas.width, canvas.height
+                    );
+                    context.drawImage(tempCanvas, 0, 0);
                 }
             }
 
@@ -303,25 +288,20 @@ export class Deck {
 
             // Draw card back pattern if there are cards
             if (cardCount > 0) {
-                const cards = this.getCards();
-                const topCard = cards[cardCount - 1];
-                if (topCard) {
-                    const isArcana = topCard.suit === 'arcana';
-                    const isZodiac = topCard.suit === 'zodiac';
-                    const isPack = topCard.suit === 'pack';
-                    const cardBackMaterial = CardBack.getMaterial('default', isArcana, isZodiac, isPack) as THREE.MeshBasicMaterial;
-                    const cardBackTexture = cardBackMaterial.map;
+                const topCard = this.cards[cardCount - 1];
+                const isPack = topCard.suit === 'pack';
+                const cardBackMaterial = CardBack.getMaterial('default', isPack) as THREE.MeshBasicMaterial;
+                const cardBackTexture = cardBackMaterial.map;
+                
+                if (cardBackTexture) {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = canvas.width;
+                    tempCanvas.height = canvas.height;
+                    const tempContext = tempCanvas.getContext('2d')!;
                     
-                    if (cardBackTexture) {
-                        const tempCanvas = document.createElement('canvas');
-                        tempCanvas.width = canvas.width;
-                        tempCanvas.height = canvas.height;
-                        const tempContext = tempCanvas.getContext('2d')!;
-                        
-                        const image = cardBackTexture.image;
-                        tempContext.drawImage(image, 0, 0, canvas.width, canvas.height);
-                        context.drawImage(tempCanvas, 0, 0);
-                    }
+                    const image = cardBackTexture.image;
+                    tempContext.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    context.drawImage(tempCanvas, 0, 0);
                 }
             }
 
@@ -370,5 +350,18 @@ export class Deck {
         this.cardArea = newCardArea;
         cards.forEach(card => this.cardArea.addCard(card));
         this.cardArea.setVisible(this.isShowingCards);
+    }
+
+    public updateCardBackMaterial(): void {
+        if (this.cards.length === 0) return;
+
+        const cardBackMaterial = CardBack.getMaterial('default') as THREE.MeshBasicMaterial;
+
+        // Update all face-down cards with the new material
+        this.cards.forEach(card => {
+            if (card.isFaceDown) {
+                card.material = cardBackMaterial;
+            }
+        });
     }
 } 

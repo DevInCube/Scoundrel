@@ -1,4 +1,4 @@
-export type Suit = 'spades' | 'hearts' | 'clubs' | 'diamonds' | 'arcana' | 'zodiac' | 'pack';
+export type Suit = 'spades' | 'hearts' | 'clubs' | 'diamonds';
 
 export const CARD_VALUES = ['A', 'K', 'Q', 'J', '10', '9', '8', '7', '6', '5', '4', '3', '2'];
 
@@ -90,22 +90,16 @@ export const ZODIAC_NAMES: { [key: string]: string } = {
 
 export const PACK_SUITS = ['red', 'green', 'blue', 'yellow'];
 
-export const SUIT_COLORS: { [key in Suit]: string } = {
+export const SUIT_COLORS: { [key: string]: string } = {
   spades: '#000000',
   hearts: '#FF0000',
-  clubs: '#0D47A1',
-  diamonds: '#E65100',
-  arcana: '#3F3F3F',
-  zodiac: '#FFFFFF',
-  pack: '#4A148C' // Deep purple for pack cards
+  clubs: '#000000',
+  diamonds: '#FF0000'
 };
 
-export const SUIT_ORDER: { [key in Suit]: number } = {
+export const SUIT_ORDER: { [key: string]: number } = {
   spades: 0,
   hearts: 1,
   clubs: 2,
-  diamonds: 3,
-  arcana: 4,
-  zodiac: 5,
-  pack: 6
+  diamonds: 3
 }; 
