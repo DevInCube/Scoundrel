@@ -47,7 +47,8 @@ export class CardActionArea {
         size: THREE.Vector2,
         actionName: string,
         cardCondition: (card: CardMesh) => boolean,
-        actionCallback: (card: CardMesh) => void
+        actionCallback: (card: CardMesh) => void,
+        backgroundColor: string = '#444444' // Default gray if not provided
     ) {
         this.scene = scene;
         this.position = position;
@@ -65,7 +66,7 @@ export class CardActionArea {
         // Create the rectangular area with text
         const geometry = new THREE.PlaneGeometry(size.x, size.y);
         const material = new THREE.MeshBasicMaterial({
-            color: 0x444444,
+            color: backgroundColor,
             transparent: true,
             opacity: 0.5,
             side: THREE.DoubleSide,
@@ -83,22 +84,33 @@ export class CardActionArea {
         const context = this.textCanvas.getContext('2d')!;
         context.clearRect(0, 0, this.textCanvas.width, this.textCanvas.height);
 
-        // Draw background
-        context.fillStyle = '#2a2a2a';
+        // Draw background with slightly darker shade
+        const material = this.mesh.material as THREE.MeshBasicMaterial;
+        const color = material.color;
+        context.fillStyle = `rgba(${color.r * 255 * 0.6}, ${color.g * 255 * 0.6}, ${color.b * 255 * 0.6}, 1.0)`;
         context.fillRect(0, 0, this.textCanvas.width, this.textCanvas.height);
 
-        // Draw border
-        context.strokeStyle = '#666666';
+        // Draw border using the main color
+        context.strokeStyle = `rgba(${color.r * 255}, ${color.g * 255}, ${color.b * 255}, 1.0)`;
         context.lineWidth = 16;
         context.strokeRect(8, 8, this.textCanvas.width - 16, this.textCanvas.height - 16);
 
         // Set text properties
-        context.fillStyle = 'white';
         context.font = 'bold 48px Arial';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
 
-        // Draw text in the center
+        // Draw text outline
+        context.strokeStyle = 'black';
+        context.lineWidth = 8;
+        context.strokeText(
+            this.actionName,
+            this.textCanvas.width / 2,
+            this.textCanvas.height / 2
+        );
+
+        // Draw text fill
+        context.fillStyle = 'white';
         context.fillText(
             this.actionName,
             this.textCanvas.width / 2,
@@ -160,23 +172,13 @@ export class CardActionArea {
         const material = this.mesh.material as THREE.MeshBasicMaterial;
         
         if (enabled) {
-            material.color.setHex(0x66aa66); // Green when enabled
             material.opacity = 0.8;
-            // Redraw with green border when enabled
-            const context = this.textCanvas.getContext('2d')!;
-            context.strokeStyle = '#66aa66';
-            context.lineWidth = 16;
-            context.strokeRect(8, 8, this.textCanvas.width - 16, this.textCanvas.height - 16);
-            this.textTexture.needsUpdate = true;
+            // Redraw with brighter border when enabled
+            this.updateText();
         } else {
-            material.color.setHex(0x444444); // Gray when disabled
             material.opacity = 0.6;
-            // Redraw with gray border when disabled
-            const context = this.textCanvas.getContext('2d')!;
-            context.strokeStyle = '#666666';
-            context.lineWidth = 16;
-            context.strokeRect(8, 8, this.textCanvas.width - 16, this.textCanvas.height - 16);
-            this.textTexture.needsUpdate = true;
+            // Redraw with normal border when disabled
+            this.updateText();
         }
     }
 } 

@@ -231,7 +231,8 @@ const usePotionArea = new CardActionArea(
 
         // Check victory condition
         checkVictoryCondition();
-    }
+    },
+    '#4CAF50' // Green for healing
 );
 // Keep potion area visible by default
 usePotionArea.setVisible(false);
@@ -324,7 +325,8 @@ const equipWeaponArea = new CardActionArea(
 
         // Check victory condition
         checkVictoryCondition();
-    }
+    },
+    '#FFD700' // Yellow for equipment
 );
 
 const fightWithWeaponArea = new CardActionArea(
@@ -370,7 +372,8 @@ const fightWithWeaponArea = new CardActionArea(
 
         // Check victory condition
         checkVictoryCondition();
-    }
+    },
+    '#FF4444' // Red for combat
 );
 
 // Create action areas - Second group
@@ -411,7 +414,8 @@ const fightBarehandedArea = new CardActionArea(
 
         // Check victory condition
         checkVictoryCondition();
-    }
+    },
+    '#FF4444' // Red for combat
 );
 
 // Track if decks are being shown
@@ -431,6 +435,8 @@ function hideAllCardAreas() {
 
 // Function to show draw deck cards
 function showDrawDeckCards() {
+  if (!Debugging.getInstance().isDebugEnabled()) return; // Use Debugging class
+  
   if (isShowingDrawDeck) {
     hideAllCardAreas();
     return;
@@ -445,6 +451,8 @@ function showDrawDeckCards() {
 
 // Function to show discard deck cards
 function showDiscardDeckCards() {
+  if (!Debugging.getInstance().isDebugEnabled()) return; // Use Debugging class
+  
   if (isShowingDiscardDeck) {
     hideAllCardAreas();
     return;
@@ -686,6 +694,8 @@ const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGH
   handCardArea.setVisible(true);
   weaponCardArea.setVisible(true);
   usePotionArea.setVisible(false);
+  drawDeck.getCardArea().setVisible(false); // Reset draw deck area visibility
+  discardDeck.getCardArea().setVisible(false); // Reset discard deck area visibility
   buttons.forEach(button => {
     if (button !== randomizeButton && button !== resetButton) {
       button.visible = Debugging.getInstance().isDebugEnabled() || button === skipRoomButton;
@@ -695,8 +705,14 @@ const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGH
   // Generate new seed and re-initialize
   SeedUtils.randomizeSeed();
   initializeCards();
+  
+  // Make sure draw deck is properly initialized
+  drawDeck.getCardArea().setVisible(false);
+  isShowingDrawDeck = false;
+  isShowingDiscardDeck = false;
+  updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
 });
-randomizeButton.setPosition(-2.5, 6); // Moved up from 5 to 6
+randomizeButton.setPosition(-2.5, 6);
 scene.add(randomizeButton);
 
 // Create reset game button
@@ -721,6 +737,8 @@ const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9
   handCardArea.setVisible(true);
   weaponCardArea.setVisible(true);
   usePotionArea.setVisible(false);
+  drawDeck.getCardArea().setVisible(false); // Reset draw deck area visibility
+  discardDeck.getCardArea().setVisible(false); // Reset discard deck area visibility
   buttons.forEach(button => {
     if (button !== randomizeButton && button !== resetButton) {
       button.visible = Debugging.getInstance().isDebugEnabled() || button === skipRoomButton;
@@ -733,6 +751,12 @@ const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9
   
   // Re-initialize with same seed
   initializeCards();
+  
+  // Make sure draw deck is properly initialized
+  drawDeck.getCardArea().setVisible(false);
+  isShowingDrawDeck = false;
+  isShowingDiscardDeck = false;
+  updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
 });
 resetButton.setPosition(2.5, 6); // Moved up from 5 to 6
 scene.add(resetButton);
@@ -1388,8 +1412,15 @@ function checkActionAreas(card: CardMesh) {
 // Function to toggle debug mode
 function toggleDebugMode() {
   Debugging.getInstance().toggleDebugMode();
+  console.log('Debug mode:', Debugging.getInstance().isDebugEnabled() ? 'enabled' : 'disabled');
+  
+  // Update debug button visibility
   discardAllButton.visible = Debugging.getInstance().isDebugEnabled();
-  updateButtonStates();
+  
+  // Hide deck previews when disabling debug mode
+  if (!Debugging.getInstance().isDebugEnabled()) {
+    hideAllCardAreas();
+  }
 }
 
 // Add debug mode toggle with Ctrl+D
