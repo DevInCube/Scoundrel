@@ -438,14 +438,9 @@ export class Card extends THREE.Mesh {
       this.material = newMaterial;
     }
 
-    // Update hover and drag states and start time if either state changed
-    if (this.isHovered !== isHovered || this.isDragging !== isDragging) {
-      this.isHovered = isHovered;
-      this.isDragging = isDragging;
-      if (isHovered || isDragging) {
-        this.floatStartTime = Card.clock.getElapsedTime();
-      }
-    }
+    // Update hover and drag states
+    this.isHovered = isHovered;
+    this.isDragging = isDragging;
 
     // Y position: move up by 10% of height when selected
     this.position.y = this.initialY + (this.isSelected ? 0.3 : 0);
@@ -457,10 +452,9 @@ export class Card extends THREE.Mesh {
     const scale = (isHovered || isDragging) ? 1.05 : 1;
     this.scale.set(scale, scale, 1);
 
-    // Reset rotation if not hovered or dragging
-    if (!isHovered && !isDragging) {
-      this.rotation.z = 0;
-    }
+    // Always keep rotation at 0
+    this.rotation.z = 0;
+    this.rotation.x = 0;
   }
 
   public flipCard(): void {
@@ -521,31 +515,7 @@ export class Card extends THREE.Mesh {
   }
 
   public update() {
-    // Update floating animation for both hover and drag states
-    if (this.isHovered || this.isDragging) {
-      const time = Card.clock.getElapsedTime() - this.floatStartTime;
-      // Create a gentle side-to-side floating motion starting at BASE_HOVER_TILT
-      const floatAngle = Card.BASE_HOVER_TILT + Math.sin(time * Card.FLOAT_SPEED) * Card.FLOAT_AMPLITUDE;
-      this.rotation.z = floatAngle;
-    } else if (!this.isHovered && !this.isDragging && Math.abs(this.rotation.z) > 0.001) {
-      // Smoothly return to neutral position when not hovered or dragged
-      this.rotation.z *= 0.8;
-    }
-
-    // Update vertical floating animation for selected cards
-    if (this.isHovered || this.isSelected) {
-      const time = Card.clock.getElapsedTime();
-      if (this.floatStartTime === 0) {
-        this.floatStartTime = time;
-      }
-      const deltaTime = time - this.floatStartTime;
-      const floatOffset = Math.sin(deltaTime * Card.FLOAT_SPEED) * Card.FLOAT_AMPLITUDE;
-      const hoverTilt = Card.BASE_HOVER_TILT;
-      this.rotation.x = -hoverTilt + floatOffset;
-    } else {
-      this.floatStartTime = 0;
-      this.rotation.x = 0;
-    }
+    // No animations needed anymore
   }
 
   public dispose() {

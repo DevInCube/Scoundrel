@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CardMesh } from './types';
 import { SeedUtils } from './SeedUtils';
+import { Debugging } from './Debugging';
 
 // Constants
 const CARD_WIDTH = 2;
@@ -44,6 +45,7 @@ export class CardArea {
   private slotIndicators: THREE.Mesh[] = [];
   private callbacks: CardAreaCallbacks;
   private alignment: CardAlignment;
+  private debugListener: ((enabled: boolean) => void);
 
   constructor(
     scene: THREE.Scene, 
@@ -61,6 +63,29 @@ export class CardArea {
     this.areaWidth = areaWidth;
     this.alignment = alignment;
     this.callbacks = callbacks;
+
+    // Create debug mode listener
+    this.debugListener = (enabled: boolean) => {
+      if (this.isVisible) {
+        // Update slot visuals based on debug mode
+        this.slotMeshes.forEach(slotMesh => {
+          if (enabled) {
+            this.scene.add(slotMesh);
+            this.scene.add(slotMesh.indicator);
+          } else {
+            this.scene.remove(slotMesh);
+            this.scene.remove(slotMesh.indicator);
+          }
+          slotMesh.visible = enabled;
+          slotMesh.indicator.visible = enabled;
+        });
+      }
+      this.updateSlotIndicators();
+    };
+
+    // Subscribe to debug mode changes
+    Debugging.getInstance().subscribe(this.debugListener);
+
     this.createSlots(0); // Start with no slots
     this.backgroundPanel = this.createBackgroundPanel();
     if (this.isVisible) {
@@ -127,6 +152,7 @@ export class CardArea {
       side: THREE.DoubleSide 
     });
     const indicatorGeometry = new THREE.CircleGeometry(INDICATOR_SIZE / 2, 32);
+    const debugEnabled = Debugging.getInstance().isDebugEnabled();
 
     for (let i = 0; i < count; i++) {
       const position = new THREE.Vector3(
@@ -139,13 +165,15 @@ export class CardArea {
       const slotMesh = new THREE.Mesh(slotGeometry, slotMaterial) as unknown as SlotMesh;
       slotMesh.position.copy(position);
       slotMesh.index = i;
+      slotMesh.visible = debugEnabled;
       
       const indicator = new THREE.Mesh(indicatorGeometry, occupiedMaterial);
       indicator.position.set(position.x, position.y + INDICATOR_OFFSET, 0);
+      indicator.visible = debugEnabled;
       slotMesh.indicator = indicator;
       
-      // Only add to scene if the area is visible
-      if (this.isVisible) {
+      // Only add to scene if the area is visible and debug mode is enabled
+      if (this.isVisible && debugEnabled) {
         this.scene.add(slotMesh);
         this.scene.add(indicator);
       }
@@ -280,13 +308,24 @@ export class CardArea {
     return nearestSlot;
   }
 
-  updateSlotIndicators() {
+  public updateSlotIndicators() {
+    // Only show slot indicators and slot meshes if debug mode is enabled
+    const debugEnabled = Debugging.getInstance().isDebugEnabled();
+    
+    // Hide/show slot meshes
     this.slotMeshes.forEach(slotMesh => {
-      const isOccupied = this.cards.some(card => 
-        card.originalIndex === slotMesh.index && 
-        (!this.dragState?.isDragging || this.dragState.card !== card)  // Consider slot empty if its card is being dragged
-      );
-      slotMesh.indicator.material = isOccupied ? occupiedMaterial : emptyMaterial;
+      slotMesh.visible = debugEnabled && this.isVisible;
+      slotMesh.indicator.visible = debugEnabled && this.isVisible;
+    });
+
+    // Hide/show slot indicators
+    this.slotIndicators.forEach((indicator, index) => {
+      indicator.visible = debugEnabled && this.isVisible;
+      if (debugEnabled) {
+        indicator.position.x = this.slots[index].x;
+        indicator.position.y = this.slots[index].y;
+        indicator.position.z = -0.1; // Slightly behind cards
+      }
     });
   }
 
@@ -349,20 +388,29 @@ export class CardArea {
 
   setVisible(visible: boolean) {
     this.isVisible = visible;
+    const debugEnabled = Debugging.getInstance().isDebugEnabled();
     
     if (visible) {
       this.scene.add(this.backgroundPanel);
       this.cards.forEach(card => this.scene.add(card));
-      this.slotMeshes.forEach(slotMesh => {
-        this.scene.add(slotMesh);
-        this.scene.add(slotMesh.indicator);
-      });
-      this.slotIndicators.forEach(indicator => {
-        indicator.visible = this.dragState?.isDragging ?? false;
-      });
+      
+      // Only add slot visuals if debug mode is enabled
+      if (debugEnabled) {
+        this.slotMeshes.forEach(slotMesh => {
+          this.scene.add(slotMesh);
+          this.scene.add(slotMesh.indicator);
+          slotMesh.visible = true;
+          slotMesh.indicator.visible = true;
+        });
+      }
+      
+      // Update slot indicators visibility based on debug mode
+      this.updateSlotIndicators();
     } else {
       this.scene.remove(this.backgroundPanel);
       this.cards.forEach(card => this.scene.remove(card));
+      
+      // Remove slot visuals
       this.slotMeshes.forEach(slotMesh => {
         this.scene.remove(slotMesh);
         this.scene.remove(slotMesh.indicator);
@@ -536,5 +584,18 @@ export class CardArea {
 
   public isAreaVisible(): boolean {
     return this.isVisible;
+  }
+
+  dispose(): void {
+    // Unsubscribe from debug mode changes
+    Debugging.getInstance().unsubscribe(this.debugListener);
+    
+    // Clear all cards and slots
+    this.clear();
+    
+    // Remove background panel
+    if (this.backgroundPanel) {
+      this.scene.remove(this.backgroundPanel);
+    }
   }
 } 

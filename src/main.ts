@@ -13,10 +13,14 @@ import { SeedUtils } from './SeedUtils';
 import { CardBack } from './CardBack';
 import { Deck } from './Deck';
 import { CardActionArea } from './CardActionArea';
+import { Debugging } from './Debugging';
+
+// Initialize debug mode to true by default
+Debugging.getInstance().setDebugMode(false);
 
 // Create seed display
 const seedDisplay = new Label({
-  position: { top: '12%', left: '50%' },  // Moved higher to align with buttons
+  position: { top: '5%', left: '50%' },  // Moved higher from 12% to 5%
   style: {
     backgroundColor: 'rgba(0, 0, 0, 0.7)',
     color: 'white',
@@ -62,7 +66,7 @@ gameOverLabel.setText('Game Over');
 gameOverLabel.hide();
 
 // Create room counter label
-let roomCount = 1;
+let roomCount = 0;
 const roomCountLabel = new Label({
   position: { top: '48%', left: '25%' },  // Move room label slightly higher
   style: {
@@ -77,6 +81,22 @@ const roomCountLabel = new Label({
 });
 roomCountLabel.setText(`Room: ${roomCount}`);
 roomCountLabel.show();
+
+// Create victory label
+const victoryLabel = new Label({
+  position: { top: '40%', left: '50%' },
+  style: {
+    backgroundColor: 'rgba(76, 175, 80, 0.9)',  // Green background
+    color: 'white',
+    padding: '16px 32px',
+    borderRadius: '8px',
+    fontFamily: 'monospace',
+    fontSize: '32px',  // Larger font for victory message
+    transform: 'translateX(-50%)'
+  }
+});
+victoryLabel.setText('You win!');
+victoryLabel.hide();  // Hide initially
 
 // Register seed change callback
 SeedUtils.onSeedChange((seed: string) => {
@@ -154,7 +174,7 @@ const handCardArea = new CardArea(scene, 4, HAND_AREA_Y, HAND_AREA_WIDTH, HAND_A
 const weaponCardArea = new CardArea(scene, 14, WEAPON_AREA_Y, WEAPON_AREA_WIDTH, WEAPON_AREA_X, 'left'); // Max 14 weapon cards, left-aligned
 
 // Create draw and discard decks
-const drawDeck = new Deck(scene, 'Draw', { x: -DECK_X_OFFSET, y: DECK_Y_POSITION }); // Further left
+const drawDeck = new Deck(scene, 'Dungeon', { x: -DECK_X_OFFSET, y: DECK_Y_POSITION }); // Further left
 const discardDeck = new Deck(scene, 'Discard', { x: DECK_X_OFFSET, y: DECK_Y_POSITION }); // Further right
 
 // Add potion usage tracking
@@ -208,6 +228,9 @@ const usePotionArea = new CardActionArea(
             console.log('Only one card left after using potion, entering new room...');
             enterNewRoom();
         }
+
+        // Check victory condition
+        checkVictoryCondition();
     }
 );
 // Keep potion area visible by default
@@ -298,6 +321,9 @@ const equipWeaponArea = new CardActionArea(
         // Check if only one card remains in hand area
         console.log('Checking hand cards after equipping weapon...');
         checkSingleCardInRoom();
+
+        // Check victory condition
+        checkVictoryCondition();
     }
 );
 
@@ -341,6 +367,9 @@ const fightWithWeaponArea = new CardActionArea(
         
         // Check if only one card remains
         checkSingleCardInRoom();
+
+        // Check victory condition
+        checkVictoryCondition();
     }
 );
 
@@ -379,6 +408,9 @@ const fightBarehandedArea = new CardActionArea(
         
         // Check if only one card remains
         checkSingleCardInRoom();
+
+        // Check victory condition
+        checkVictoryCondition();
     }
 );
 
@@ -430,37 +462,42 @@ function hideAllDeckCards() {
   hideAllCardAreas();
 }
 
+// Function to check victory condition
+function checkVictoryCondition() {
+  if (drawDeck.getCount() === 0 && handCardArea.getCount() === 0) {
+    victoryLabel.show();
+  }
+}
+
 // Function to enter a new room by filling empty slots with cards from draw deck
 function enterNewRoom() {
+  console.log('Entering new room...');
+  
+  // Reset room state
+  potionUsedInCurrentRoom = false;
+  previousRoomWasSkipped = false;
   roomCount++;
+  
+  // Update room count label
   roomCountLabel.setText(`Room: ${roomCount}`);
   
-  // Reset potion usage for new room but keep area hidden
-  potionUsedInCurrentRoom = false;
-  usePotionArea.setVisible(false);
-  
-  // Fill hand area to maximum (4 cards)
-  const currentHandSize = handCardArea.getCards().length;
-  const emptySlots = 4 - currentHandSize;
-  
-  // Draw cards to fill empty slots
-  const drawDeckCards = drawDeck.getCards();
-  const cardsToDrawCount = Math.min(emptySlots, drawDeckCards.length);
-  
-  for (let i = 0; i < cardsToDrawCount; i++) {
-    const drawnCard = drawDeckCards[drawDeckCards.length - 1];
-    drawDeck.removeCard(drawnCard);
-    drawCardToHand(drawnCard);
+  // Draw up to 4 cards
+  const cardsNeeded = 4 - handCardArea.getCount();
+  for (let i = 0; i < cardsNeeded; i++) {
+    if (drawDeck.getCount() > 0) {
+      const card = drawDeck.getCards()[drawDeck.getCount() - 1];
+      drawDeck.removeCard(card);
+      drawCardToHand(card);
+    }
   }
   
+  // Update UI
   updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
   updateHandDisplay();
-  
-  // Reset the skipped room flag when a room is completed normally
-  previousRoomWasSkipped = false;
-  
-  // Update button states to reflect the new previousRoomWasSkipped value
   updateButtonStates();
+  
+  // Check victory condition
+  checkVictoryCondition();
 }
 
 // Function to check and handle single card in room
@@ -635,24 +672,31 @@ const randomizeButton = new Button('🎲 NEW SEED', BUTTON_WIDTH/2, BUTTON_HEIGH
   drawDeck.clear();
   discardDeck.clear();
   
-  // Reset health and hide game over message
+  // Reset health and hide game over and victory messages
   updatePlayerHealth(20);
   gameOverLabel.hide();
+  victoryLabel.hide();
   
   // Reset room counter and potion usage but keep area hidden
   roomCount = 0;
   potionUsedInCurrentRoom = false;
+  previousRoomWasSkipped = false;
   
-  // Re-enable areas
+  // Re-enable areas and show all gameplay buttons
   handCardArea.setVisible(true);
   weaponCardArea.setVisible(true);
   usePotionArea.setVisible(false);
+  buttons.forEach(button => {
+    if (button !== randomizeButton && button !== resetButton) {
+      button.visible = Debugging.getInstance().isDebugEnabled() || button === skipRoomButton;
+    }
+  });
   
   // Generate new seed and re-initialize
   SeedUtils.randomizeSeed();
   initializeCards();
 });
-randomizeButton.setPosition(-2.5, 5); // Moved further left
+randomizeButton.setPosition(-2.5, 6); // Moved up from 5 to 6
 scene.add(randomizeButton);
 
 // Create reset game button
@@ -663,18 +707,25 @@ const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9
   drawDeck.clear();
   discardDeck.clear();
   
-  // Reset health and hide game over message
+  // Reset health and hide game over and victory messages
   updatePlayerHealth(20);
   gameOverLabel.hide();
+  victoryLabel.hide();
   
   // Reset room counter and potion usage but keep area hidden
   roomCount = 0;
   potionUsedInCurrentRoom = false;
+  previousRoomWasSkipped = false;
   
-  // Re-enable areas
+  // Re-enable areas and show all gameplay buttons
   handCardArea.setVisible(true);
   weaponCardArea.setVisible(true);
   usePotionArea.setVisible(false);
+  buttons.forEach(button => {
+    if (button !== randomizeButton && button !== resetButton) {
+      button.visible = Debugging.getInstance().isDebugEnabled() || button === skipRoomButton;
+    }
+  });
   
   // Get the current seed from the display and reset it
   const currentSeed = seedDisplay.getText().replace('Seed: ', '');
@@ -683,11 +734,42 @@ const resetButton = new Button('↺ RESET', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#9
   // Re-initialize with same seed
   initializeCards();
 });
-resetButton.setPosition(2.5, 5); // Moved further right
+resetButton.setPosition(2.5, 6); // Moved up from 5 to 6
 scene.add(resetButton);
 
+// Create discard all debug button
+const discardAllButton = new Button('DISCARD ALL', BUTTON_WIDTH/2, BUTTON_HEIGHT/2, '#FF5722', () => {
+  // Move all cards from hand and weapon areas to discard
+  const handCards = [...handCardArea.getCards()];
+  const weaponCards = [...weaponCardArea.getCards()];
+  
+  // Clear both areas
+  handCards.forEach(card => {
+    handCardArea.removeCard(card);
+    discardDeck.addCard(card);
+  });
+  
+  weaponCards.forEach(card => {
+    weaponCardArea.removeCard(card);
+    discardDeck.addCard(card);
+  });
+  
+  updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
+  updateHandDisplay();
+  updateButtonStates();
+  
+  // Enter new room after discarding
+  enterNewRoom();
+  
+  // Check victory condition
+  checkVictoryCondition();
+});
+discardAllButton.setPosition(DECK_X_OFFSET, DECK_Y_POSITION - 2); // Position under discard deck
+discardAllButton.visible = Debugging.getInstance().isDebugEnabled(); // Set initial visibility
+scene.add(discardAllButton);
+
 // Create buttons array for tracking
-const buttons = [skipRoomButton, randomizeButton, resetButton];
+const buttons = [skipRoomButton, randomizeButton, resetButton, discardAllButton];
 buttons.forEach(button => scene.add(button));
 
 // Update button states
@@ -1155,9 +1237,13 @@ function discardAllCards() {
   updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
   updateHandDisplay();
   updateFightWithWeaponVisibility();
+  hideAllActionAreas(); // Hide all action areas after skipping room
   
   // Check if only one card remains
   checkSingleCardInRoom();
+  
+  // Check victory condition
+  checkVictoryCondition();
 }
 
 // Convert mouse position to world coordinates
@@ -1298,5 +1384,20 @@ function checkActionAreas(card: CardMesh) {
     fightBarehandedArea.setVisible(true);
   }
 }
+
+// Function to toggle debug mode
+function toggleDebugMode() {
+  Debugging.getInstance().toggleDebugMode();
+  discardAllButton.visible = Debugging.getInstance().isDebugEnabled();
+  updateButtonStates();
+}
+
+// Add debug mode toggle with Ctrl+D
+window.addEventListener('keydown', (event) => {
+  if (event.ctrlKey && event.key === 'd') {
+    event.preventDefault();
+    toggleDebugMode();
+  }
+});
 
 animate(); 
