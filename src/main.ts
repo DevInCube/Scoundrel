@@ -31,14 +31,14 @@ const seedDisplay = new Label({
 // Create health label
 let playerHealth = 20;
 const healthLabel = new Label({
-  position: { top: '45%', left: '25%' },  // Move health label lower
+  position: { top: '40%', left: '25%' },  // Moved up from 45% to 40%
   style: {
     backgroundColor: 'rgba(139, 0, 0, 0.5)',  // Lighter red background
     color: '#FF6B6B',  // Lighter red text
-    padding: '8px 16px',
-    borderRadius: '4px',
+    padding: '12px 24px',  // Increased padding
+    borderRadius: '6px',  // Slightly larger border radius
     fontFamily: 'monospace',
-    fontSize: '14px',
+    fontSize: '24px',  // Increased font size
     transform: 'translateX(-50%)'
   }
 });
@@ -169,7 +169,7 @@ const usePotionArea = new CardActionArea(
     new THREE.Vector3(ACTION_GROUP_1_X, ACTION_AREA_Y, 0.1),
     new THREE.Vector2(ACTION_AREA_WIDTH, ACTION_AREA_HEIGHT),
     'Use Potion',
-    (card: CardMesh) => card.suit === 'hearts' && !potionUsedInCurrentRoom,
+    (card: CardMesh) => card.suit === 'hearts',  // Allow any hearts card
     (card: CardMesh) => {
         // Deselect the card before moving it
         card.isSelected = false;
@@ -183,8 +183,13 @@ const usePotionArea = new CardActionArea(
                      card.number === 'K' ? 13 :
                      parseInt(card.number);
         
-        // Add card value to health
-        updatePlayerHealth(value);
+        // Only apply healing if this is the first potion in the room
+        if (!potionUsedInCurrentRoom) {
+            updatePlayerHealth(value);
+            console.log(`Healed for ${value} from first potion in room`);
+        } else {
+            console.log('Additional potion used but no effect (only first potion works per room)');
+        }
         
         // Move card to discard pile
         if (dragState.sourceArea) {
@@ -193,11 +198,9 @@ const usePotionArea = new CardActionArea(
         discardDeck.addCard(card);
         updateDeckCounts(drawDeck.getCount(), discardDeck.getCount());
 
-        // Mark potion as used for this room and hide the action area
+        // Mark potion as used for this room but keep the action area visible
         potionUsedInCurrentRoom = true;
-        usePotionArea.setVisible(false);
-        console.log('Potion used in this room, cannot use another until next room');
-
+        
         // Check if only one card remains in hand area
         const handCards = handCardArea.getCards();
         console.log(`Checking hand cards after potion use: ${handCards.length} cards remaining`);
@@ -207,7 +210,7 @@ const usePotionArea = new CardActionArea(
         }
     }
 );
-// Hide potion area by default
+// Keep potion area visible by default
 usePotionArea.setVisible(false);
 
 // Function to get card numeric value
@@ -291,6 +294,10 @@ const equipWeaponArea = new CardActionArea(
         
         // Update fight with weapon area visibility
         updateFightWithWeaponVisibility();
+
+        // Check if only one card remains in hand area
+        console.log('Checking hand cards after equipping weapon...');
+        checkSingleCardInRoom();
     }
 );
 
@@ -351,7 +358,8 @@ const fightBarehandedArea = new CardActionArea(
         handCardArea.deselectAllCards();
         
         // Convert card number to numeric value for damage calculation
-        const value = card.number === 'A' ? 1 :
+        // For enemy cards (spades and clubs), Ace is highest (14)
+        const value = card.number === 'A' ? 14 :
                      card.number === 'J' ? 11 :
                      card.number === 'Q' ? 12 :
                      card.number === 'K' ? 13 :
@@ -1249,8 +1257,8 @@ function checkActionAreas(card: CardMesh) {
   // Hide all action areas first
   hideAllActionAreas();
   
-  // Check potion condition
-  if (card.suit === 'hearts' && !potionUsedInCurrentRoom) {
+  // Check potion condition - allow any hearts card
+  if (card.suit === 'hearts') {
     usePotionArea.setVisible(true);
   }
   
