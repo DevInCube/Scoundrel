@@ -346,8 +346,27 @@ export class Card extends THREE.Mesh {
     // Y position: move up by 10% of height when selected
     this.position.y = this.initialY + (this.isSelected ? 0.3 : 0);
 
-    // Z position: small elevation when dragging
-    this.position.z = isDragging ? 1 : 0;
+    // When dragging:
+    // 1. Move card to front with high z-position
+    // 2. Set high renderOrder to ensure it renders on top
+    // 3. Disable depth testing to always render on top
+    if (isDragging) {
+        this.position.z = 10;
+        this.renderOrder = 1000;
+        if (this.material instanceof THREE.Material) {
+            this.material.depthTest = false;
+        } else if (Array.isArray(this.material)) {
+            (this.material as THREE.Material[]).forEach((m: THREE.Material) => m.depthTest = false);
+        }
+    } else {
+        this.position.z = 0;
+        this.renderOrder = 0;
+        if (this.material instanceof THREE.Material) {
+            this.material.depthTest = true;
+        } else if (Array.isArray(this.material)) {
+            (this.material as THREE.Material[]).forEach((m: THREE.Material) => m.depthTest = true);
+        }
+    }
 
     // Scale: increase size by 5% when hovered or dragging
     const scale = (isHovered || isDragging) ? 1.05 : 1;
@@ -429,37 +448,87 @@ export class Card extends THREE.Mesh {
   }
 
   private drawCardFace(context: CanvasRenderingContext2D): void {
-    const { suit, value } = this;
-    const { width, height } = context.canvas;
-    const centerX = width / 2;
-    const centerY = height / 2;
+    const centerX = context.canvas.width / 2;
+    const centerY = context.canvas.height / 2;
+    const size = 50;
 
-    // Clear the canvas
-    context.clearRect(0, 0, width, height);
+    context.fillStyle = SUIT_COLORS[this.suit];
 
-    // Draw card background
-    context.fillStyle = 'white';
-    context.fillRect(0, 0, width, height);
+    // Draw center symbol - empty rectangle for face cards, suit symbol for others
+    if (Card.isFaceCard(this.number)) {
+        // Draw empty rectangle for face cards
+        const padding = 50;
+        const rectWidth = context.canvas.width - (padding * 2);
+        const rectHeight = context.canvas.height - (padding * 2);
+        context.strokeStyle = SUIT_COLORS[this.suit];
+        context.lineWidth = 6;
+        context.strokeRect(
+            padding,
+            padding,
+            rectWidth,
+            rectHeight
+        );
 
-    // Set text properties
+        // Draw suit symbol inside rectangle
+        const largeSize = size * 2;
+        Card.drawSuitSymbol(context, this.suit, centerX, centerY, largeSize);
+        context.fill();
+
+        // Draw large white rank text with black outline
+        context.font = 'bold 100px Arial';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        
+        // Draw text outline
+        context.strokeStyle = 'black';
+        context.lineWidth = 8;
+        context.strokeText(this.number, centerX, centerY);
+        
+        // Draw white text
+        context.fillStyle = 'white';
+        context.fillText(this.number, centerX, centerY);
+    } else {
+        // Draw larger suit symbol for number cards
+        const largeSize = size * 2;
+        Card.drawSuitSymbol(context, this.suit, centerX, centerY, largeSize);
+        context.fill();
+
+        // Draw large white rank text with black outline
+        context.font = 'bold 100px Arial';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        
+        // Draw text outline
+        context.strokeStyle = 'black';
+        context.lineWidth = 8;
+        context.strokeText(this.number, centerX, centerY);
+        
+        // Draw white text
+        context.fillStyle = 'white';
+        context.fillText(this.number, centerX, centerY);
+    }
+
+    // Draw small symbols and numbers in corners
+    context.fillStyle = SUIT_COLORS[this.suit];
+    Card.drawSmallSymbol(context, 25, 65, size / 4, this.suit);
+    context.fill();
+
+    context.font = 'bold 40px Arial';
     context.textAlign = 'center';
     context.textBaseline = 'middle';
-    context.fillStyle = SUIT_COLORS[suit];
+    context.fillStyle = SUIT_COLORS[this.suit];
+    
+    // Top number
+    context.fillText(this.number, 25, 35);
 
-    // Draw rank in corners
-    const cornerSize = 30;
-    context.font = `${cornerSize}px Arial`;
-    context.fillText(value, 25, 25);
-    context.fillText(value, width - 25, height - 25);
-
-    // Draw suit symbol in corners
-    const suitSize = cornerSize * 0.8;
-    this.drawSuitSymbol(context, 25, 60, suitSize);
-    this.drawSuitSymbol(context, width - 25, height - 60, suitSize);
-
-    // Draw center pip
-    const centerSize = 100;
-    this.drawSuitSymbol(context, centerX, centerY, centerSize);
+    // Bottom number and symbol (180 degree rotation)
+    context.save();
+    context.translate(context.canvas.width - 25, context.canvas.height - 35);
+    context.rotate(Math.PI);
+    context.fillText(this.number, 0, 0);
+    Card.drawSmallSymbol(context, 0, 25, size / 4, this.suit);
+    context.fill();
+    context.restore();
   }
 
   private drawSuitSymbol(context: CanvasRenderingContext2D, centerX: number, centerY: number, size: number) {
@@ -471,16 +540,16 @@ export class Card extends THREE.Mesh {
 
     switch (suit) {
         case 'hearts':
-            this.drawHeart(context, centerX, centerY, size);
+            Card.drawHeart(context, centerX, centerY, size);
             break;
         case 'diamonds':
-            this.drawDiamond(context, centerX, centerY, size);
+            Card.drawDiamond(context, centerX, centerY, size);
             break;
         case 'clubs':
-            this.drawClub(context, centerX, centerY, size);
+            Card.drawClub(context, centerX, centerY, size);
             break;
         case 'spades':
-            this.drawSpade(context, centerX, centerY, size);
+            Card.drawSpade(context, centerX, centerY, size);
             break;
     }
   }

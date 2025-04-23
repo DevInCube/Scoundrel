@@ -93,8 +93,8 @@ export const PACK_SUITS = ['red', 'green', 'blue', 'yellow'];
 export const SUIT_COLORS: { [key: string]: string } = {
   spades: '#000000',
   hearts: '#FF0000',
-  clubs: '#000000',
-  diamonds: '#FF0000'
+  clubs: '#000080',
+  diamonds: '#FF4500'
 };
 
 export const SUIT_ORDER: { [key: string]: number } = {
