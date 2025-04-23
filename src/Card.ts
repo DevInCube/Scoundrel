@@ -14,6 +14,10 @@ export class Card extends THREE.Mesh {
   public isDisabled: boolean = false;
   public cardId: number;
   public stickers: Array<{ type: string }> = [];
+  public isNegative: boolean = false;
+  public isFoiled: boolean = false;
+  public isCorrupted: boolean = false;
+  public isCharged: boolean = false;
   private static materialCache = new Map<string, THREE.Material>();
   private initialMaterial: THREE.Material;
   private static clock = new THREE.Clock();
@@ -30,6 +34,11 @@ export class Card extends THREE.Mesh {
     width: number,
     height: number,
     isFaceDown: boolean = false,
+    isNegative: boolean = false,
+    isFoiled: boolean = false,
+    isCorrupted: boolean = false,
+    isCharged: boolean = false,
+    stickers: Array<{ type: string }> = [],
     isDisabled: boolean = false
   ) {
     const geometry = new THREE.PlaneGeometry(width, height);
@@ -44,6 +53,11 @@ export class Card extends THREE.Mesh {
     this.isDisabled = isDisabled;
     this.number = number;
     this.suit = suit;
+    this.isNegative = isNegative;
+    this.isFoiled = isFoiled;
+    this.isCorrupted = isCorrupted;
+    this.isCharged = isCharged;
+    this.stickers = stickers;
 
     this.updateAppearance();
   }

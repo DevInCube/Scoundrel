@@ -7,7 +7,6 @@ import {
   SUIT_COLORS 
 } from './CardConstants';
 import { CardArea } from './CardArea';
-import { CardMesh } from './types';
 import { Label } from './Label';
 import { SeedUtils } from './SeedUtils';
 import { CardBack } from './CardBack';
@@ -159,7 +158,7 @@ const ACTION_GROUP_1_X = -2; // First action group (left)
 const ACTION_GROUP_2_X = 2;  // Second action group (right)
 
 // Click state tracking
-let clickedCard: CardMesh | null = null;
+let clickedCard: Card | null = null;
 let initialClickPosition = new THREE.Vector2();
 
 // Track if decks are being shown
@@ -169,7 +168,7 @@ let isShowingDiscardDeck = false;
 // Interfaces
 interface DragState {
   isDragging: boolean;
-  card: CardMesh | null;
+  card: Card | null;
   offset: THREE.Vector3;
   sourceArea?: CardArea; // Track which area the card came from
 }
@@ -194,8 +193,8 @@ const usePotionArea = new CardActionArea(
     new THREE.Vector3(ACTION_GROUP_1_X, ACTION_AREA_Y, 0.1),
     new THREE.Vector2(ACTION_AREA_WIDTH, ACTION_AREA_HEIGHT),
     'Use Potion',
-    (card: CardMesh) => card.suit === 'hearts',  // Allow any hearts card
-    (card: CardMesh) => {
+    (card: Card) => card.suit === 'hearts',  // Allow any hearts card
+    (card: Card) => {
         // Deselect the card before moving it
         card.isSelected = false;
         card.updateAppearance(false, false);
@@ -243,7 +242,7 @@ const usePotionArea = new CardActionArea(
 usePotionArea.setVisible(false);
 
 // Function to get card numeric value
-function getCardValue(card: CardMesh): number {
+function getCardValue(card: Card): number {
     // For enemy cards (spades and clubs), Ace is highest (14)
     if ((card.suit === 'spades' || card.suit === 'clubs') && card.number === 'A') {
         return 14;
@@ -257,7 +256,7 @@ function getCardValue(card: CardMesh): number {
 }
 
 // Function to update fight with weapon area visibility
-function updateFightWithWeaponVisibility(draggedCard?: CardMesh) {
+function updateFightWithWeaponVisibility(draggedCard?: Card) {
     // Check if there's a weapon equipped
     const hasWeaponEquipped = weaponCardArea.getCards().some(card => card.suit === 'diamonds');
     if (!hasWeaponEquipped) {
@@ -296,8 +295,8 @@ const equipWeaponArea = new CardActionArea(
     new THREE.Vector3(ACTION_GROUP_1_X, ACTION_AREA_Y, 0.1),
     new THREE.Vector2(ACTION_AREA_WIDTH, ACTION_AREA_HEIGHT),
     'Equip Weapon',
-    (card: CardMesh) => card.suit === 'diamonds',
-    (card: CardMesh) => {
+    (card: Card) => card.suit === 'diamonds',
+    (card: Card) => {
         // Deselect the card before moving it
         card.isSelected = false;
         card.updateAppearance(false, false);
@@ -339,8 +338,8 @@ const fightWithWeaponArea = new CardActionArea(
     new THREE.Vector3(ACTION_GROUP_1_X, ACTION_AREA_Y, 0.1),
     new THREE.Vector2(ACTION_AREA_WIDTH, ACTION_AREA_HEIGHT),
     'Fight with Weapon',
-    (card: CardMesh) => card.suit === 'clubs' || card.suit === 'spades',
-    (card: CardMesh) => {
+    (card: Card) => card.suit === 'clubs' || card.suit === 'spades',
+    (card: Card) => {
         // Deselect the card before moving it
         card.isSelected = false;
         card.updateAppearance(false, false);
@@ -387,8 +386,8 @@ const fightBarehandedArea = new CardActionArea(
     new THREE.Vector3(ACTION_GROUP_2_X, ACTION_AREA_Y, 0.1),
     new THREE.Vector2(ACTION_AREA_WIDTH, ACTION_AREA_HEIGHT),
     'Fight Barehanded',
-    (card: CardMesh) => card.suit === 'spades' || card.suit === 'clubs',
-    (card: CardMesh) => {
+    (card: Card) => card.suit === 'spades' || card.suit === 'clubs',
+    (card: Card) => {
         // Deselect the card before moving it
         card.isSelected = false;
         card.updateAppearance(false, false);
@@ -679,11 +678,11 @@ function checkSingleCardInRoom() {
 // Function to initialize all cards and decks
 function initializeCards() {
   // Create initial cards with specific requirements
-  const initialCards: CardMesh[] = [];
+  const initialCards: Card[] = [];
   
   // Helper function to create a card
   const createCard = (number: string, suit: Suit) => {
-    return new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, false, false, false, false, false, [], false) as unknown as CardMesh;
+    return new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, false, false, false, false, false, [], false) as Card;
   };
 
   // Add all spades
@@ -760,7 +759,7 @@ function shouldDrawFaceDown(): boolean {
 }
 
 // Function to draw a card from draw deck to hand area with face down check
-function drawCardToHand(card: CardMesh) {
+function drawCardToHand(card: Card) {
   // Check if hand is full using hand area's built-in limit
   if (handCardArea.getCards().length >= 4) {
     return;
@@ -908,7 +907,7 @@ window.addEventListener('mousemove', (event) => {
   discardDeck.getCardArea().clearHoverState();
 
   // Track if any card is being hovered
-  let hoveredCard: CardMesh | null = null;
+  let hoveredCard: Card | null = null;
 
   // Check each card area for hover
   if (handCardArea.isAreaVisible()) {
@@ -1047,7 +1046,7 @@ window.addEventListener('mousedown', (event) => {
     // Check card clicks in each area
     const intersects = raycaster.intersectObjects(handCardArea.getCards())
       .map(intersect => ({
-        card: intersect.object as CardMesh,
+        card: intersect.object as Card,
         distance: intersect.distance
       }))
       .sort((a, b) => b.card.renderOrder - a.card.renderOrder);
@@ -1209,7 +1208,7 @@ function updateDeckCounts(drawCount: number, discardCount: number) {
 }
 
 // Function to create a random card
-function createRandomCard(): CardMesh {
+function createRandomCard(): Card {
   const number = CARD_VALUES[Math.floor(SeedUtils.seededRandom() * CARD_VALUES.length)];
   const suit = ['spades', 'hearts', 'clubs', 'diamonds'][Math.floor(SeedUtils.seededRandom() * 4)] as Suit;
 
@@ -1220,13 +1219,13 @@ function createRandomCard(): CardMesh {
   const isCharged = false;
   const activeEffects: ('negative' | 'foiled' | 'corrupted' | 'charged')[] = [];
   
-  const card = new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, activeEffects) as unknown as CardMesh;
+  const card = new Card(number, suit, CARD_WIDTH, CARD_HEIGHT, isFaceDown, isNegative, isFoiled, isCorrupted, isCharged, activeEffects) as Card;
   return card;
 }
 
 // Function to add cards to draw deck
 function addCardsToDrawDeck(count: number) {
-  const cards: CardMesh[] = [];
+  const cards: Card[] = [];
   for (let i = 0; i < count; i++) {
     const card = createRandomCard();
     cards.push(card);
@@ -1302,7 +1301,7 @@ function updateMouseWorld(event: MouseEvent) {
 }
 
 // Function to update card appearance based on selection and hover state
-function updateCardAppearance(card: CardMesh, isDragging: boolean = false, isHovered: boolean = false) {
+function updateCardAppearance(card: Card, isDragging: boolean = false, isHovered: boolean = false) {
   card.updateAppearance(isDragging, isHovered);
 }
 
@@ -1330,7 +1329,7 @@ function updatePlayerHealth(change: number) {
 }
 
 // Function to update action area visibility based on a card
-export function updateActionAreaVisibility(selectedCard: CardMesh | null) {
+export function updateActionAreaVisibility(selectedCard: Card | null) {
   // Hide all action areas by default
   fightWithWeaponArea.setVisible(false);
   equipWeaponArea.setVisible(false);
@@ -1370,7 +1369,7 @@ function hideAllActionAreas() {
 }
 
 // Function to check and update action areas for a card
-function checkActionAreas(card: CardMesh) {
+function checkActionAreas(card: Card) {
   const isInHandArea = handCardArea.getCards().includes(card);
   
   // Hide all action areas first

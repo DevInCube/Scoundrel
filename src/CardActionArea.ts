@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CardMesh } from './types';
+import { Card } from './Card';
 
 export class CardActionArea {
     private mesh: THREE.Mesh;
@@ -9,8 +9,8 @@ export class CardActionArea {
     private position: THREE.Vector3;
     private size: THREE.Vector2;
     private actionName: string;
-    private cardCondition: (card: CardMesh) => boolean;
-    private actionCallback: (card: CardMesh) => void;
+    private cardCondition: (card: Card) => boolean;
+    private actionCallback: (card: Card) => void;
     private textTexture: THREE.CanvasTexture;
     private textCanvas: HTMLCanvasElement;
 
@@ -19,11 +19,11 @@ export class CardActionArea {
     }
 
     // Add public methods for checking conditions and performing actions
-    public canPerformAction(card: CardMesh): boolean {
+    public canPerformAction(card: Card): boolean {
         return this.cardCondition(card);
     }
 
-    public performAction(card: CardMesh): void {
+    public performAction(card: Card): void {
         this.actionCallback(card);
     }
 
@@ -46,8 +46,8 @@ export class CardActionArea {
         position: THREE.Vector3,
         size: THREE.Vector2,
         actionName: string,
-        cardCondition: (card: CardMesh) => boolean,
-        actionCallback: (card: CardMesh) => void,
+        cardCondition: (card: Card) => boolean,
+        actionCallback: (card: Card) => void,
         backgroundColor: string = '#444444' // Default gray if not provided
     ) {
         this.scene = scene;
@@ -121,7 +121,7 @@ export class CardActionArea {
         this.textTexture.needsUpdate = true;
     }
 
-    public handleDragStart(card: CardMesh): void {
+    public handleDragStart(card: Card): void {
         if (this.cardCondition(card)) {
             this.setVisible(true);
         }
@@ -132,7 +132,7 @@ export class CardActionArea {
         this.setEnabled(false);
     }
 
-    public handleDragOver(card: CardMesh, position: THREE.Vector3): void {
+    public handleDragOver(card: Card, position: THREE.Vector3): void {
         if (!this.isVisible || !this.cardCondition(card)) return;
 
         // Check if the card is over this area
@@ -140,7 +140,7 @@ export class CardActionArea {
         this.setEnabled(isOver);
     }
 
-    public handleDrop(card: CardMesh, position: THREE.Vector3): boolean {
+    public handleDrop(card: Card, position: THREE.Vector3): boolean {
         if (!this.isEnabled || !this.isVisible || !this.cardCondition(card)) return false;
 
         if (this.isPositionOverArea(position)) {

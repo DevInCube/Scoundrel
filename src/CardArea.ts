@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CardMesh } from './types';
+import { Card } from './Card';
 import { SeedUtils } from './SeedUtils';
 import { Debugging } from './Debugging';
 
@@ -25,11 +25,11 @@ interface SlotMesh extends THREE.Mesh {
 }
 
 export interface CardAreaCallbacks {
-  onActionAreaVisibilityChange?: (card: CardMesh | null) => void;
+  onActionAreaVisibilityChange?: (card: Card | null) => void;
 }
 
 export class CardArea {
-  private cards: CardMesh[] = [];
+  private cards: Card[] = [];
   private slots: THREE.Vector3[] = [];
   private slotMeshes: SlotMesh[] = [];
   private maxCards: number;
@@ -39,8 +39,8 @@ export class CardArea {
   private isVisible: boolean = false;
   private backgroundPanel: THREE.Mesh;
   private scene: THREE.Scene;
-  private dragState: { isDragging: boolean; card?: CardMesh } | null = null;
-  private hoveredCard: CardMesh | null = null;
+  private dragState: { isDragging: boolean; card?: Card } | null = null;
+  private hoveredCard: Card | null = null;
   private readonly MAX_SELECTED_CARDS = 5;
   private slotIndicators: THREE.Mesh[] = [];
   private callbacks: CardAreaCallbacks;
@@ -212,7 +212,7 @@ export class CardArea {
     }
   }
 
-  addCard(card: CardMesh) {
+  addCard(card: Card) {
     this.cards.push(card);
     this.ensureEnoughSlots();
     const index = this.cards.length - 1;
@@ -235,7 +235,7 @@ export class CardArea {
     this.updateCardReferences(); // Update references after adding card
   }
 
-  removeCard(card: CardMesh): CardMesh | undefined {
+  removeCard(card: Card): Card | undefined {
     const index = this.cards.indexOf(card);
     if (index === -1) {
       return undefined;
@@ -265,7 +265,7 @@ export class CardArea {
     return removedCard;
   }
 
-  getCards(): CardMesh[] {
+  getCards(): Card[] {
     return this.cards;
   }
 
@@ -329,7 +329,7 @@ export class CardArea {
     });
   }
 
-  shiftCardsToFillSlots(hoveredSlotIndex: number, draggedCard: CardMesh) {
+  shiftCardsToFillSlots(hoveredSlotIndex: number, draggedCard: Card) {
     const emptySlotIndex = draggedCard.originalIndex;
     const start = Math.min(hoveredSlotIndex, emptySlotIndex);
     const end = Math.max(hoveredSlotIndex, emptySlotIndex);
@@ -340,7 +340,7 @@ export class CardArea {
       return;
     }
 
-    const cardsToMove = new Map<number, CardMesh>();
+    const cardsToMove = new Map<number, Card>();
     this.cards.forEach(card => {
       if (card !== draggedCard && 
           card.originalIndex >= start && 
@@ -427,7 +427,7 @@ export class CardArea {
     return panel;
   }
 
-  private updateCardPositions(cards: CardMesh[]) {
+  private updateCardPositions(cards: Card[]) {
     cards.forEach((card, index) => {
       card.originalIndex = index;
       card.position.x = this.slots[index].x;
@@ -447,7 +447,7 @@ export class CardArea {
     this.updateCardReferences(); // Update references after reordering
   }
 
-  updateCards(newOrder: CardMesh[]) {
+  updateCards(newOrder: Card[]) {
     this.updateCardPositions(newOrder);
   }
 
@@ -470,7 +470,7 @@ export class CardArea {
     this.updateCardPositions(sortedCards);
   }
 
-  private updateCardAppearance(card: CardMesh, preserveHover: boolean = true) {
+  private updateCardAppearance(card: Card, preserveHover: boolean = true) {
     // Don't update appearance of dragged card
     if (this.dragState?.isDragging && this.dragState.card === card) {
       return;
@@ -490,11 +490,11 @@ export class CardArea {
     });
   }
 
-  getSelectedCards(): CardMesh[] {
+  getSelectedCards(): Card[] {
     return this.cards.filter(card => card.isSelected);
   }
 
-  setDragState(state: { isDragging: boolean; card?: CardMesh }) {
+  setDragState(state: { isDragging: boolean; card?: Card }) {
     this.dragState = state;
   }
 
@@ -502,17 +502,17 @@ export class CardArea {
     this.dragState = null;
   }
 
-  handleMouseMove(raycaster: THREE.Raycaster): CardMesh | null {
+  handleMouseMove(raycaster: THREE.Raycaster): Card | null {
     if (!this.isVisible) return null;
 
     const intersects = raycaster.intersectObjects(this.cards)
       .map(intersect => ({
-        card: intersect.object as CardMesh,
+        card: intersect.object as Card,
         distance: intersect.distance
       }))
       .sort((a, b) => b.card.renderOrder - a.card.renderOrder);
 
-    let newHoveredCard: CardMesh | null = null;
+    let newHoveredCard: Card | null = null;
     
     // Don't update hover states while dragging
     if (!this.dragState?.isDragging) {
@@ -536,7 +536,7 @@ export class CardArea {
   handleCardClick(raycaster: THREE.Raycaster, isShiftKey: boolean): boolean {
     const intersects = raycaster.intersectObjects(this.cards)
       .map(intersect => ({
-        card: intersect.object as CardMesh,
+        card: intersect.object as Card,
         distance: intersect.distance
       }))
       .sort((a, b) => b.card.renderOrder - a.card.renderOrder);
