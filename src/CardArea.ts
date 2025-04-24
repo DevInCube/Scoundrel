@@ -245,6 +245,9 @@ export class CardArea {
     const removedCard = this.cards.splice(index, 1)[0];
     this.scene.remove(removedCard);
 
+    // Reset hover state since card is being removed from area
+    removedCard.setHovered(false);
+
     // Update slots to match new card count
     this.ensureEnoughSlots();
 

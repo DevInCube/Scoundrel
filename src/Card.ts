@@ -62,12 +62,12 @@ export class Card extends THREE.Mesh {
     this.updateAppearance();
   }
 
-  public static isFaceCard(value: string): boolean {
-    return ['K', 'Q', 'J'].includes(value);
+  public static isFaceCard(number: string): boolean {
+    return ['K', 'Q', 'J'].includes(number);
   }
 
   private static getMaterial(
-    value: string, 
+    number: string, 
     isSelected: boolean, 
     isDragging: boolean, 
     suit: Suit, 
@@ -78,11 +78,11 @@ export class Card extends THREE.Mesh {
       return CardBack.getMaterial('default');
     }
 
-    const key = `${value}-${suit}-${isSelected}-${isDragging}-${isFaceDown}-${isDisabled}`;
+    const key = `${number}-${suit}-${isSelected}-${isDragging}-${isFaceDown}-${isDisabled}`;
     let material = Card.materialCache.get(key);
     
     if (!material) {
-      material = Card.createMaterial(value, isSelected, isDragging, suit, isFaceDown, isDisabled);
+      material = Card.createMaterial(number, isSelected, isDragging, suit, isFaceDown, isDisabled);
       Card.materialCache.set(key, material);
     }
     
@@ -90,7 +90,7 @@ export class Card extends THREE.Mesh {
   }
 
   private static createMaterial(
-    value: string, 
+    number: string, 
     isSelected: boolean, 
     isDragging: boolean = false, 
     suit: Suit, 
@@ -135,7 +135,7 @@ export class Card extends THREE.Mesh {
     context.fillStyle = SUIT_COLORS[suit];
 
     // Draw center symbol - empty rectangle for face cards, suit symbol for others
-    if (Card.isFaceCard(value)) {
+    if (Card.isFaceCard(number)) {
         // Draw empty rectangle for face cards
         const padding = 50;
         const rectWidth = canvas.width - (padding * 2);
@@ -162,11 +162,11 @@ export class Card extends THREE.Mesh {
         // Draw text outline
         context.strokeStyle = 'black';
         context.lineWidth = 8;
-        context.strokeText(value, centerX, centerY);
+        context.strokeText(number, centerX, centerY);
         
         // Draw white text
         context.fillStyle = 'white';
-        context.fillText(value, centerX, centerY);
+        context.fillText(number, centerX, centerY);
     } else {
         // Draw larger suit symbol for number cards
         const largeSize = size * 2;
@@ -181,11 +181,11 @@ export class Card extends THREE.Mesh {
         // Draw text outline
         context.strokeStyle = 'black';
         context.lineWidth = 8;
-        context.strokeText(value, centerX, centerY);
+        context.strokeText(number, centerX, centerY);
         
         // Draw white text
         context.fillStyle = 'white';
-        context.fillText(value, centerX, centerY);
+        context.fillText(number, centerX, centerY);
     }
 
     // Draw small symbols and numbers in corners
@@ -199,13 +199,13 @@ export class Card extends THREE.Mesh {
     context.fillStyle = SUIT_COLORS[suit];
     
     // Top number
-    context.fillText(value, 25, 35);
+    context.fillText(number, 25, 35);
 
     // Bottom number and symbol (180 degree rotation)
     context.save();
     context.translate(canvas.width - 25, canvas.height - 35);
     context.rotate(Math.PI);
-    context.fillText(value, 0, 0);
+    context.fillText(number, 0, 0);
     Card.drawSmallSymbol(context, 0, 25, size / 4, suit);
     context.fill();
     context.restore();
@@ -374,7 +374,9 @@ export class Card extends THREE.Mesh {
         }
     } else {
         this.position.z = 0;
-        this.renderOrder = 0;
+        // Set renderOrder based on x position for non-dragged cards
+        // Multiply by 10 to leave room for fine-grained ordering if needed
+        this.renderOrder = Math.floor(this.position.x * 10);
         if (this.material instanceof THREE.Material) {
             this.material.depthTest = true;
         } else if (Array.isArray(this.material)) {
@@ -566,5 +568,15 @@ export class Card extends THREE.Mesh {
             Card.drawSpade(context, centerX, centerY, size);
             break;
     }
+  }
+
+  public setPosition(x: number, y: number): void {
+    this.position.x = x;
+    this.position.y = y;
+    this.initialX = x;
+    this.initialY = y;
+
+    // Update appearance to ensure proper render order based on new position
+    this.updateAppearance(this.isDragging, this.isHovered);
   }
 } 
