@@ -19,14 +19,8 @@ export class Card extends THREE.Mesh {
   public isCorrupted: boolean = false;
   public isCharged: boolean = false;
   private static materialCache = new Map<string, THREE.Material>();
-  private initialMaterial: THREE.Material;
-  private static clock = new THREE.Clock();
   private isHovered: boolean = false;
   private isDragging: boolean = false;
-  private floatStartTime: number = 0;
-  private static readonly FLOAT_SPEED = 0.8;
-  private static readonly FLOAT_AMPLITUDE = 5 * Math.PI / 180;
-  private static readonly BASE_HOVER_TILT = 5 * Math.PI / 180;
 
   constructor(
     number: string,
@@ -48,7 +42,6 @@ export class Card extends THREE.Mesh {
     
     this.cardId = Math.floor(SeedUtils.seededRandom() * 1000);
     
-    this.initialMaterial = material;
     this.isFaceDown = isFaceDown;
     this.isDisabled = isDisabled;
     this.number = number;
